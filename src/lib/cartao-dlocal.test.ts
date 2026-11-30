@@ -15,16 +15,18 @@ import {
 } from "./cartao-dlocal";
 
 describe("cartao_dlocal: quem vê", () => {
-  it("só os 4 países com dLocal, só no espanhol", () => {
-    for (const p of ["MX", "PE", "CO", "CL", " mx "]) expect(expostoCartaoDlocal(p, "es")).toBe(true);
-    for (const p of ["US", "ES", "AR", "", null]) expect(expostoCartaoDlocal(p, "es")).toBe(false);
+  it("desde 30/11 só o México, só no espanhol", () => {
+    for (const p of ["MX", " mx "]) expect(expostoCartaoDlocal(p, "es")).toBe(true);
+    for (const p of ["PE", "CO", "CL", "US", "ES", "AR", "", null]) expect(expostoCartaoDlocal(p, "es")).toBe(false);
     expect(expostoCartaoDlocal("MX", "en")).toBe(false);
   });
-  it("só o B liga; sem braço é A", () => {
-    expect(cartaoDlocalLigado("B", "PE", "es")).toBe(true);
-    expect(cartaoDlocalLigado("b", "co", "es")).toBe(true);
-    expect(cartaoDlocalLigado("A", "PE", "es")).toBe(false);
-    expect(cartaoDlocalLigado(null, "PE", "es")).toBe(false);
+  it("só o B liga; sem braço é A; fora do México é Stripe", () => {
+    expect(cartaoDlocalLigado("B", "MX", "es")).toBe(true);
+    expect(cartaoDlocalLigado("b", "mx", "es")).toBe(true);
+    expect(cartaoDlocalLigado("B", "PE", "es")).toBe(false);
+    expect(cartaoDlocalLigado("B", "CO", "es")).toBe(false);
+    expect(cartaoDlocalLigado("A", "MX", "es")).toBe(false);
+    expect(cartaoDlocalLigado(null, "MX", "es")).toBe(false);
     expect(cartaoDlocalLigado("B", "US", "es")).toBe(false);
     expect(cartaoDlocalLigado("B", "MX", "en")).toBe(false);
   });

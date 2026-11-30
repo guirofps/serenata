@@ -47,9 +47,20 @@ export function paisCartaoDlocal(pais: string | null | undefined): PaisCartaoDlo
   return (PAISES_CARTAO_DLOCAL as readonly string[]).includes(p) ? (p as PaisCartaoDlocal) : null;
 }
 
+/**
+ * Onde o TESTE roda (30/11): só no México. A 1ª rodada (13-26/11, 50/50 nos
+ * quatro) empatou no total (14,7% × 14,0% pagaram), com o México melhor no B
+ * (13,8% × 15,7%, R$ 8,18 × 9,40 por sessão; é onde o Radar do Stripe barra
+ * mais) e Chile e Colômbia piores. Peru, Colômbia e Chile voltam pro Stripe.
+ * O servidor segue aceitando os quatro (`PAISES_CARTAO_DLOCAL`): um cartão que
+ * já estava aberto na folha não quebra.
+ */
+export const PAISES_TESTE_CARTAO_DLOCAL: readonly PaisCartaoDlocal[] = ["MX"];
+
 /** Este visitante vê o teste (os dois braços)? */
 export function expostoCartaoDlocal(pais: string | null | undefined, locale: string): boolean {
-  return locale === "es" && paisCartaoDlocal(pais) !== null;
+  const p = paisCartaoDlocal(pais);
+  return locale === "es" && p !== null && PAISES_TESTE_CARTAO_DLOCAL.includes(p);
 }
 
 /** O cartão sai pela dLocal? Braço B, país com dLocal, espanhol. */
