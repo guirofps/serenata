@@ -993,13 +993,19 @@ async function montarPainel(
   for (let i = 0; i < faltando.length; i += 200) {
     const { data: quizzes, error: erroQuizzes } = await db
       .from("quiz_responses")
-      .select("id, attribution")
+      .select("id, attribution, locale")
       .in("id", faltando.slice(i, i + 200));
     if (erroQuizzes) {
       console.error("[admin] atribuição das vendas não lida:", erroQuizzes.message);
       break;
     }
-    for (const q of quizzes ?? []) atribuicaoDoQuiz.set(String(q.id), q.attribution);
+    for (const q of quizzes ?? []) {
+      atribuicaoDoQuiz.set(String(q.id), q.attribution);
+      // A moeda também: o quiz de venda fora da janela (recuperação, compra
+      // dias depois) não está em leadsCru, e sem isto o dólar dele era somado
+      // como real (01/12: a Ballad de 29/11 mostrava "R$ 157 + US$ 436").
+      if (q.locale === "es" || q.locale === "en") pagouEmDolar.add(String(q.id));
+    }
   }
   const vendasPorCanal = contarPorCanal(
     pagos.map((p) => ({
@@ -1015,7 +1021,9 @@ async function montarPainel(
   // Perfect Pay cobra em real, o internacional em dólar. Não há coluna de
   // moeda em `pedidos`, e não precisa haver — o vínculo já existe.
   const valorDe = (p: Pedido) => (p.valor_centavos ?? 0) / 100;
-  const ehEs = (p: Pedido) => pagouEmDolar.has(p.quiz_response_id ?? "");
+  // Na Ballad TODO pedido é em dólar, até o upsell sem quiz casado.
+  const tudoEmDolar = ehBallad();
+  const ehEs = (p: Pedido) => tudoEmDolar || pagouEmDolar.has(p.quiz_response_id ?? "");
   /** O valor em real, convertendo dólar pela cotação do dia (`cambio.ts`). */
   const valorEmBrl = (p: Pedido) => valorDe(p) * (ehEs(p) ? cambio : 1);
   const receitaBrl = pagos.filter((p) => !ehEs(p)).reduce((s, p) => s + valorDe(p), 0);
@@ -1973,7 +1981,7 @@ async function serieAnterior(j: Janela, filtro: FunilFiltro): Promise<PontoSerie
         (p) => filtro === "todos" || (locales.get(p.quiz_response_id ?? "") ?? "pt") === filtro,
       )
       .map((p) => {
-        const dolar = emDolar.has(p.quiz_response_id ?? "");
+        const dolar = ehBallad() || emDolar.has(p.quiz_response_id ?? "");
         return {
           quando: Date.parse(String(p.paid_at ?? p.created_at)),
           brl: ((p.valor_centavos ?? 0) / 100) * (dolar ? cambio : 1),
