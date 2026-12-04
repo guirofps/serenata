@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { NaMoeda } from "@/components/quiz/PrecoDaOferta";
 import { nomeCompletoValido } from "@/lib/documento-mx";
 import { CAMPO_DOCUMENTO, validarDocumento } from "@/lib/documento-pais";
+import { EXP_CURP_DEPOIS, TEXTO_CURP_DEPOIS, curpDepoisLigado, documentoVisivel, faltaNoToque } from "@/lib/curp-depois";
 import {
   EXP_CARTAO_DLOCAL,
   SDK_SMARTFIELDS,
@@ -102,6 +103,11 @@ export function CartaoDlocal({
   const pagamento = useRef<string | null>(null);
   const sdk = useRef<SdkDlocal | null>(null);
   const braco = varianteDe(EXP_CARTAO_DLOCAL);
+  // Teste `curp_depois` (04/12, México): no B o CURP só aparece no toque em pagar.
+  const bracoCurp = varianteDe(EXP_CURP_DEPOIS);
+  const [curpDepois] = useState(() => curpDepoisLigado(bracoCurp, pais));
+  const [revelado, setRevelado] = useState(false);
+  const expostoCurp = useRef(false);
 
   const docOk = validarDocumento(pais, documento);
   const nomeOk = nomeCompletoValido(nome);
@@ -160,6 +166,10 @@ export function CartaoDlocal({
         campo.current = c;
         setFase("pronto");
         trackEvent("cartao_dlocal_form_aberto", { pais, braco, pagamento: r.pagamentoId });
+        if (pais === "MX" && !expostoCurp.current) {
+          expostoCurp.current = true;
+          trackEvent("curp_depois_exposto", { braco: bracoCurp });
+        }
       })
       .catch((e) => {
         if (!vivo) return;
@@ -174,8 +184,25 @@ export function CartaoDlocal({
   }, [tentativa]);
 
   const pagar = async () => {
+    const docNaTela = documentoVisivel(pedeDocumento, curpDepois, revelado);
+    const falta = faltaNoToque(nomeOk, pedeDocumento, docOk.ok);
+    // Diagnóstico dos dois braços: até 04/12 o toque barrado não deixava rastro.
+    trackEvent("cartao_dlocal_tocou_pagar", {
+      pais,
+      braco,
+      curp: bracoCurp,
+      falta: falta ?? "nada",
+      doc_na_tela: docNaTela,
+      ...(falta === "documento" && docNaTela && !docOk.ok ? { doc: docOk.motivo } : {}),
+    });
+    // B: o 1º toque com o nome certo e o CURP ainda escondido revela o campo.
+    if (falta === "documento" && !docNaTela) {
+      setTocou(false);
+      setRevelado(true);
+      return;
+    }
     setTocou(true);
-    if (!nomeOk || (pedeDocumento && !docOk.ok)) return;
+    if (falta) return;
     const s = sdk.current;
     const c = campo.current;
     const id = pagamento.current;
@@ -223,12 +250,16 @@ export function CartaoDlocal({
       if (r.estado === "pendente") return setFase("pendente");
       if (r.estado === "recusado") {
         trackEvent("cartao_dlocal_recusado", { pais, braco, grupo: r.grupo });
-        if (r.grupo === "documento") setPedeDocumento(true);
+        if (r.grupo === "documento") {
+          setPedeDocumento(true);
+          setRevelado(true);
+        }
         setGrupo(r.grupo);
         return setFase("recusado");
       }
       if (r.erro === "documento") {
         setPedeDocumento(true);
+        setRevelado(true);
         return setFase("pronto");
       }
       if (r.erro === "dados") return setFase("pronto");
@@ -314,13 +345,16 @@ export function CartaoDlocal({
             />
             {tocou && !nomeOk ? <p className="text-xs text-amber-700">{T.nomeErro}</p> : null}
           </div>
-          {pedeDocumento ? (
+          {documentoVisivel(pedeDocumento, curpDepois, revelado) ? (
             <div className="space-y-1.5">
+              {curpDepois ? <p className="text-sm font-semibold">{TEXTO_CURP_DEPOIS.titulo}</p> : null}
               <input
                 value={documento}
                 onChange={(e) => setDocumento(e.target.value.toUpperCase().slice(0, 24))}
                 autoComplete="off"
                 autoCapitalize="characters"
+                // B: o campo nasce no toque em pagar; o foco já leva a pessoa pra ele.
+                autoFocus={curpDepois}
                 inputMode={pais === "CO" || pais === "PE" ? "numeric" : "text"}
                 spellCheck={false}
                 placeholder={rotuloDoc}
@@ -328,7 +362,7 @@ export function CartaoDlocal({
                 aria-invalid={tocou && !docOk.ok}
                 className="w-full rounded-xl border border-input bg-background px-3 py-3 text-base uppercase tracking-wide outline-none focus:border-ring"
               />
-              <p className="text-xs leading-snug text-muted-foreground">{T.documentoSub}</p>
+              <p className="text-xs leading-snug text-muted-foreground">{curpDepois ? TEXTO_CURP_DEPOIS.sub : T.documentoSub}</p>
               {tocou && !docOk.ok ? <p className="text-xs text-amber-700">{docOk.mensagem}</p> : null}
             </div>
           ) : null}
