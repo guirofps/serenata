@@ -29,11 +29,21 @@ export const EXP_UPSELL_DLOCAL = "upsell_dlocal";
 /** Desligar = todo mundo no A, sem deploy de tela nova. */
 export const LIGADO = true;
 
+/**
+ * ENCERRADO em 07/12 (dono: "pode sim"): EMPATE, B pra todos. Compradores da
+ * música na América Latina de 01 a 29/11: A 356, 8,4% levaram upsell, US$ 0,68
+ * por comprador; B 370, 9,7%, US$ 0,69. O botão não trouxe venda nova (quem pagou
+ * pela dLocal pagaria no cartão), mas não tira nada e não deixa sem saída quem
+ * não tem cartão. Leitura em `scratch/_upsell-dlocal-braco-07dez.mjs`.
+ */
+export const ENCERRADO_B_PRA_TODOS = true;
+
 export type OfertaDlocal = "video" | "extra";
 
-/** O braço deste presente. Token inválido ou teste desligado: A. */
+/** O braço deste presente. Teste desligado: A. Encerrado: B pra todos. */
 export function bracoUpsellDlocal(tokenEdicao: string | null | undefined): "A" | "B" {
   if (!LIGADO) return "A";
+  if (ENCERRADO_B_PRA_TODOS) return "B";
   const t = String(tokenEdicao ?? "");
   const c = t.length >= 2 ? t[t.length - 2] : "";
   const n = parseInt(c, 16);

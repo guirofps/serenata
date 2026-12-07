@@ -13,16 +13,11 @@ import { bracoExtraBallad } from "./extra-ballad";
 const UUID = "b1c2d3e4-0000-4000-8000-000000000000";
 
 describe("teste upsell_dlocal", () => {
-  it("o braço sai do 2º caractere do fim, pela paridade", () => {
-    expect(bracoUpsellDlocal("aaa1f")).toBe("B");
-    expect(bracoUpsellDlocal("aaa2f")).toBe("A");
-    expect(bracoUpsellDlocal("")).toBe("A");
-    expect(bracoUpsellDlocal("zzzzz")).toBe("A");
-    expect(bracoUpsellDlocal(null)).toBe("A");
+  it("encerrado em 07/12: B pra todos, qualquer token", () => {
+    for (const t of ["aaa1f", "aaa2f", "", "zzzzz", null]) expect(bracoUpsellDlocal(t)).toBe("B");
   });
 
-  it("não anda junto com o extra_ballad, que usa o 3º caractere", () => {
-    expect(bracoUpsellDlocal("aa21f")).toBe("B");
+  it("o extra_ballad segue no 3º caractere, sem depender deste", () => {
     expect(bracoExtraBallad("aa21f")).toBe("A");
   });
 
@@ -31,9 +26,9 @@ describe("teste upsell_dlocal", () => {
     for (const p of ["US", "ES", "BR", "", null, undefined]) expect(paisVendeUpsellDlocal(p)).toBe(false);
   });
 
-  it("o botão precisa do braço, do país e do espanhol", () => {
+  it("o botão precisa do país e do espanhol (o braço agora é sempre B)", () => {
     expect(semCartaoNaFolha({ tokenEdicao: "aaa1f", pais: "MX", locale: "es" })).toBe(true);
-    expect(semCartaoNaFolha({ tokenEdicao: "aaa2f", pais: "MX", locale: "es" })).toBe(false);
+    expect(semCartaoNaFolha({ tokenEdicao: "aaa2f", pais: "MX", locale: "es" })).toBe(true);
     expect(semCartaoNaFolha({ tokenEdicao: "aaa1f", pais: "US", locale: "es" })).toBe(false);
     expect(semCartaoNaFolha({ tokenEdicao: "aaa1f", pais: "MX", locale: "en" })).toBe(false);
   });
