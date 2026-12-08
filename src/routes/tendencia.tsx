@@ -101,7 +101,7 @@ function Intertitulo({ id, children }: { id?: string; children: React.ReactNode 
 // Todo botão que leva ao /criar passa por aqui: carimba a landing e a posição
 // do botão na atribuição (`lp-origem.ts`) ANTES do evento, pra o evento, o lead
 // e a venda saberem de qual página e de qual botão vieram.
-// `direto` (teste `lp_direto`): este clique abre a primeira pergunta em vez da
+// `direto` (`lp-direto.ts`): este clique abre a primeira pergunta em vez da
 // abertura do /criar. Vai no evento pra leitura saber o que o clique fez.
 function irProCriar(posicao: string, direto: boolean) {
   carimbarLp("tendencia", posicao);
@@ -194,8 +194,8 @@ function Materia() {
   const topoRef = useRef<HTMLElement>(null);
   const [tocando, setTocando] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
-  // Teste `lp_direto`: nasce `false` (o destino do A, igual ao HTML do
-  // servidor) e só depois de montar lê o braço do <html>.
+  // O botão abre direto a primeira pergunta (`lp-direto.ts`). Nasce `false`
+  // (o HTML do servidor) e só depois de montar lê se há letra guardada.
   const [direto, setDireto] = useState(false);
 
   // O braço da manchete vai junto com o lead desde a matéria, não só a partir

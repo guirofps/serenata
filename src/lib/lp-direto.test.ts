@@ -1,22 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
-import { EXP_LP_DIRETO, PASSO_DIRETO, buscaDoBotao, temLetraGuardada, vaiDireto } from "./lp-direto";
+import { existsSync, readFileSync } from "node:fs";
+import { PASSO_DIRETO, buscaDoBotao, temLetraGuardada, vaiDireto } from "./lp-direto";
 import { EXPERIMENTOS } from "./experimentos";
 import { QUIZ_FLOW } from "./quiz-flow";
 
-describe("lp_direto: o botão da landing abre a primeira pergunta", () => {
-  it("só o braço B vai direto; A, fora do teste e braço desconhecido ficam como era", () => {
-    expect(vaiDireto({ braco: "B", temLetra: false })).toBe(true);
-    expect(vaiDireto({ braco: "A", temLetra: false })).toBe(false);
-    expect(vaiDireto({ braco: null, temLetra: false })).toBe(false);
-    expect(vaiDireto({ braco: "fora", temLetra: false })).toBe(false);
-    expect(vaiDireto({ braco: "C", temLetra: false })).toBe(false);
+describe("o botão da landing abre a primeira pergunta", () => {
+  it("vai direto pra todo mundo que não tem letra guardada", () => {
+    expect(vaiDireto({ temLetra: false })).toBe(true);
   });
 
-  it("quem já tem letra pronta no navegador passa pela abertura, mesmo no B", () => {
+  it("quem já tem letra pronta no navegador passa pela abertura", () => {
     // É o "começar" da abertura que abre sessão nova pra música nova (04/10).
     // Pular a abertura com letra pronta sobrescreveria a música anterior.
-    expect(vaiDireto({ braco: "B", temLetra: true })).toBe(false);
+    expect(vaiDireto({ temLetra: true })).toBe(false);
   });
 
   it("lê a letra guardada do cru da store persistida, sem quebrar com lixo", () => {
@@ -38,24 +34,18 @@ describe("lp_direto: o botão da landing abre a primeira pergunta", () => {
     expect(QUIZ_FLOW[1]?.id).toBe(PASSO_DIRETO);
   });
 
-  it("o experimento existe no código, desligado, com A e B", () => {
-    const e = EXPERIMENTOS.find((x) => x.id === EXP_LP_DIRETO);
-    expect(e).toBeDefined();
-    expect(e!.ativo).toBe(false);
-    expect(e!.variantes).toEqual(["A", "B"]);
-  });
-
-  it("a migration cria a linha com A e B, nascendo desligada", () => {
-    const sql = readFileSync(new URL("../../supabase/migrations/20261208000000_experimento_lp_direto.sql", import.meta.url), "utf8");
-    expect(sql).toContain(`'${EXP_LP_DIRETO}'`);
-    expect(sql).toMatch(/false,\s*100/);
-    for (const b of ["A", "B"]) expect(sql).toContain(`"nome":"${b}"`);
+  it("não é teste A/B: sem experimento no código e sem linha pra criar no banco", () => {
+    // Decisão do Ralph (08/12): "não precisa de teste ab pra isso, pode fazer direto".
+    expect(EXPERIMENTOS.find((x) => x.id === "lp_direto")).toBeUndefined();
+    expect(existsSync(new URL("../../supabase/migrations/20261208000000_experimento_lp_direto.sql", import.meta.url))).toBe(false);
+    const vigia = readFileSync(new URL("../../inngest/functions/vigiaExperimento.ts", import.meta.url), "utf8");
+    expect(vigia).not.toContain("lp_direto");
   });
 });
 
-// O teste só vale se TODO botão que leva ao /criar, nas duas landings, obedecer
-// ao braço: os do corpo pela `search` do Link, o da barra de baixo pela `busca`.
-describe("as duas landings levam o braço em todo botão do /criar", () => {
+// Só vale se TODO botão que leva ao /criar, nas duas landings, for direto: os
+// do corpo pela `search` do Link, o da barra de baixo pela `busca`.
+describe("as duas landings vão direto em todo botão do /criar", () => {
   for (const arq of ["presente.tsx", "tendencia.tsx"]) {
     it(arq, () => {
       const tsx = readFileSync(new URL(`../routes/${arq}`, import.meta.url), "utf8");

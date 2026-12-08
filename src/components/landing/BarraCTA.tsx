@@ -47,7 +47,7 @@ export function BarraCTA({
   sub?: string;
   /** Pra medir o clique da barra em página que conta clique por posição. */
   aoClicar?: () => void;
-  /** Parâmetros do destino (teste `lp_direto`: o passo do quiz). Sem ela, nenhum. */
+  /** Parâmetros do destino (`lp-direto.ts`: o passo do quiz). Sem ela, nenhum. */
   busca?: Record<string, string>;
 }) {
   const T = t(locale);
