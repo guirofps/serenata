@@ -36,6 +36,7 @@ export function BarraCTA({
   titulo,
   sub,
   aoClicar,
+  busca,
 }: {
   alvoRef: React.RefObject<HTMLElement | null>;
   locale?: Locale;
@@ -46,6 +47,8 @@ export function BarraCTA({
   sub?: string;
   /** Pra medir o clique da barra em página que conta clique por posição. */
   aoClicar?: () => void;
+  /** Parâmetros do destino (teste `lp_direto`: o passo do quiz). Sem ela, nenhum. */
+  busca?: Record<string, string>;
 }) {
   const T = t(locale);
   const _destino = destino ?? caminho("/criar", locale);
@@ -99,6 +102,7 @@ export function BarraCTA({
         </div>
         <Link
           to={_destino}
+          search={busca as never}
           onClick={aoClicar}
           tabIndex={visivel ? 0 : -1}
           // Alvo de toque confortável (§3.6: mínimo 44px).

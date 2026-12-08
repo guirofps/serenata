@@ -13,6 +13,7 @@ import { carimbarExperimentos } from "@/lib/experimentos";
 import { AUDIO_EXEMPLOS, VERSAO_CAPAS, exemploPorSlug, type ExemploPt } from "@/lib/exemplos-pt";
 import { BRACOS_LP, HEADLINES_LP, SLUGS_EXEMPLO_LP, cssLpHeadline } from "@/lib/lp-presente";
 import { carimbarLp } from "@/lib/lp-origem";
+import { botaoVaiDireto, buscaDoBotao } from "@/lib/lp-direto";
 
 // A LANDING DE ANÚNCIO (11/11/2026). Desenho e teste da headline em
 // `lp-presente.ts`. Pouco texto de propósito: quem chega do anúncio decide em
@@ -80,16 +81,27 @@ export const Route = createFileRoute("/presente")({
 // Todo botão que leva ao /criar passa por aqui: carimba a landing e a posição
 // do botão na atribuição (`lp-origem.ts`) ANTES do evento, pra o evento, o lead
 // e a venda saberem de qual página e de qual botão vieram.
-function irProCriar(posicao: string) {
+// `direto` (teste `lp_direto`): este clique abre a primeira pergunta em vez da
+// abertura do /criar. Vai no evento pra leitura saber o que o clique fez.
+function irProCriar(posicao: string, direto: boolean) {
   carimbarLp("presente", posicao);
-  void trackEvent("lp_presente_cta", { posicao, lp: "presente" });
+  void trackEvent("lp_presente_cta", { posicao, lp: "presente", direto });
 }
 
-function BotaoCriar({ posicao, texto = "Criar minha música" }: { posicao: string; texto?: string }) {
+function BotaoCriar({
+  posicao,
+  direto,
+  texto = "Criar minha música",
+}: {
+  posicao: string;
+  direto: boolean;
+  texto?: string;
+}) {
   return (
     <Link
       to="/criar"
-      onClick={() => irProCriar(posicao)}
+      search={buscaDoBotao(direto)}
+      onClick={() => irProCriar(posicao, direto)}
       className="cta cta-pulse inline-flex items-center gap-2 rounded-full px-8 py-4 text-base font-medium"
     >
       {texto} <ArrowRight className="h-4 w-4" />
@@ -103,12 +115,16 @@ function Pagina() {
   // A barra de baixo espera ESTE bloco sair da tela: headline + vídeo.
   const heroiRef = useRef<HTMLElement>(null);
   const [tocando, setTocando] = useState<string | null>(null);
+  // Teste `lp_direto`: nasce `false` (o destino do A, igual ao HTML do
+  // servidor) e só depois de montar lê o braço do <html>.
+  const [direto, setDireto] = useState(false);
 
   // O braço da headline vai junto com o lead desde a landing, não só a partir
   // do quiz: quem clica e volta outro dia continua no braço que viu.
   useEffect(() => {
     carimbarExperimentos();
     carimbarLp("presente");
+    setDireto(botaoVaiDireto());
   }, []);
   useEffect(() => () => audioRef.current?.pause(), []);
 
@@ -212,7 +228,7 @@ function Pagina() {
           <Entregavel exemploToken={TOKEN_EXEMPLO} />
         </div>
         <section className={`${COLUNA} text-center`}>
-          <BotaoCriar posicao="presente" />
+          <BotaoCriar posicao="presente" direto={direto} />
           <p className="mt-3 text-sm text-[var(--tinta-suave)]">A prévia é grátis e fica pronta em poucos minutos.</p>
         </section>
 
@@ -299,7 +315,7 @@ function Pagina() {
             Um presente que vai ser ouvido de novo em todo aniversário
           </h2>
           <div className="mt-6">
-            <BotaoCriar posicao="final" />
+            <BotaoCriar posicao="final" direto={direto} />
           </div>
           <p className="mt-4 text-sm text-[var(--tinta-suave)]">Conte a história agora e ouça a prévia de graça.</p>
         </section>
@@ -316,7 +332,8 @@ function Pagina() {
         rotulo="Criar minha música"
         titulo="Uma música com o nome de quem você ama"
         sub="A prévia é grátis"
-        aoClicar={() => irProCriar("barra")}
+        busca={buscaDoBotao(direto)}
+        aoClicar={() => irProCriar("barra", direto)}
       />
     </div>
   );

@@ -443,6 +443,15 @@ export const EXPERIMENTOS: Experimento[] = [
     nota: "SERENATA, 11/11. Headline da landing /presente (anúncio). A = 'Flores murcham. Chocolate acaba. Uma música fica pra sempre.' B = 'O único presente do mundo com o nome e a história de quem você ama'. C = 'O presente que faz quem você ama chorar na primeira nota'. O resto da página é igual. Ler RECEITA POR SESSÃO por braço, SÓ entre sessões com page_view em /presente (o sorteio roda no site inteiro); saúde: lp_presente_cta por sessão.",
   },
   {
+    // SÓ SERENATA, botão das landings de anúncio. Ver `lp-direto.ts`.
+    id: "lp_direto",
+    variantes: ["A", "B"],
+    peso: [1, 1],
+    // NUNCA `true` aqui: quem liga é a linha da tabela `experimentos`.
+    ativo: false,
+    nota: "SERENATA, 08/12. Botão das landings /presente e /tendencia. A = leva pra abertura do /criar (como é). B = abre direto a primeira pergunta do quiz. Quem já tem letra pronta no navegador passa pela abertura nos dois braços. Ler RECEITA POR SESSÃO por braço, SÓ entre sessões que clicaram no botão (lp_presente_cta ou materia_cta); saúde: respondeu a primeira pergunta ÷ clicou. Fora da régua do vigiaExperimento (o braço só age no clique da landing).",
+  },
+  {
     // SÓ SERENATA, selo de Black Friday na oferta. Ver `black-friday.ts`.
     id: "black_friday",
     variantes: ["A", "B"],

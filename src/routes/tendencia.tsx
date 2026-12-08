@@ -10,6 +10,7 @@ import { useProfundidadeRolagem } from "@/lib/rolagem";
 import { trackEvent } from "@/lib/track";
 import { carimbarExperimentos } from "@/lib/experimentos";
 import { carimbarLp } from "@/lib/lp-origem";
+import { botaoVaiDireto, buscaDoBotao } from "@/lib/lp-direto";
 import { AUDIO_EXEMPLOS, VERSAO_CAPAS, exemploPorSlug, type ExemploPt } from "@/lib/exemplos-pt";
 import {
   BRACOS_MATERIA,
@@ -100,16 +101,19 @@ function Intertitulo({ id, children }: { id?: string; children: React.ReactNode 
 // Todo botão que leva ao /criar passa por aqui: carimba a landing e a posição
 // do botão na atribuição (`lp-origem.ts`) ANTES do evento, pra o evento, o lead
 // e a venda saberem de qual página e de qual botão vieram.
-function irProCriar(posicao: string) {
+// `direto` (teste `lp_direto`): este clique abre a primeira pergunta em vez da
+// abertura do /criar. Vai no evento pra leitura saber o que o clique fez.
+function irProCriar(posicao: string, direto: boolean) {
   carimbarLp("tendencia", posicao);
-  void trackEvent("materia_cta", { posicao, lp: "tendencia" });
+  void trackEvent("materia_cta", { posicao, lp: "tendencia", direto });
 }
 
-function BotaoCriar({ posicao }: { posicao: string }) {
+function BotaoCriar({ posicao, direto }: { posicao: string; direto: boolean }) {
   return (
     <Link
       to="/criar"
-      onClick={() => irProCriar(posicao)}
+      search={buscaDoBotao(direto)}
+      onClick={() => irProCriar(posicao, direto)}
       className="cta cta-pulse inline-flex items-center gap-2 rounded-full px-8 py-4 text-base font-semibold"
     >
       Criar minha música <ArrowRight className="h-4 w-4" />
@@ -190,12 +194,16 @@ function Materia() {
   const topoRef = useRef<HTMLElement>(null);
   const [tocando, setTocando] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
+  // Teste `lp_direto`: nasce `false` (o destino do A, igual ao HTML do
+  // servidor) e só depois de montar lê o braço do <html>.
+  const [direto, setDireto] = useState(false);
 
   // O braço da manchete vai junto com o lead desde a matéria, não só a partir
   // do quiz: quem clica e volta outro dia continua no braço que viu.
   useEffect(() => {
     carimbarExperimentos();
     carimbarLp("tendencia");
+    setDireto(botaoVaiDireto());
   }, []);
   useEffect(() => () => audioRef.current?.pause(), []);
 
@@ -265,7 +273,8 @@ function Materia() {
               <li className="border-t" style={{ borderColor: LINHA }}>
                 <Link
                   to="/criar"
-                  onClick={() => irProCriar("menu")}
+                  search={buscaDoBotao(direto)}
+                  onClick={() => irProCriar("menu", direto)}
                   className="block py-3 font-medium text-[var(--acento)]"
                 >
                   Criar minha música
@@ -487,7 +496,7 @@ function Materia() {
               Conte a história de vocês agora. A prévia fica pronta em poucos minutos.
             </p>
             <div className="mt-6">
-              <BotaoCriar posicao="final" />
+              <BotaoCriar posicao="final" direto={direto} />
             </div>
           </section>
         </article>
@@ -514,7 +523,8 @@ function Materia() {
         rotulo="Criar minha música"
         titulo="Uma música com o nome de quem você ama"
         sub="A prévia é grátis"
-        aoClicar={() => irProCriar("barra")}
+        busca={buscaDoBotao(direto)}
+        aoClicar={() => irProCriar("barra", direto)}
       />
     </div>
   );
