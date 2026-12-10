@@ -1453,7 +1453,12 @@ export function TelaOferta({ aoVoltar, locale = "pt" }: { aoVoltar: () => void; 
           disabled={indo}
           onClick={pagar}
         >
-          {credito ? (indo ? C.creditoIndo : C.creditoCta) : indo ? C.abrindo : C.cta(nome)}
+          {/* Texto dentro de <span> com `key`: o React troca o elemento inteiro,
+              e o tradutor do Chrome não tem nó de texto solto pra desencontrar
+              (ver `guarda-tradutor.ts`). */}
+          <span key={indo ? "indo" : "parado"}>
+            {credito ? (indo ? C.creditoIndo : C.creditoCta) : indo ? C.abrindo : C.cta(nome)}
+          </span>
         </Button>
 
         {/* SEGURANÇA NO CLIQUE, e não em letra miúda cinza.
@@ -1577,19 +1582,21 @@ export function TelaOferta({ aoVoltar, locale = "pt" }: { aoVoltar: () => void; 
             )}
           </div>
           <Button className="cta h-12 flex-1 rounded-full border-0" disabled={indo} onClick={pagar}>
+            {/* Um <span> por estado, com `key` (ver o botão de cima e
+                `guarda-tradutor.ts`); `contents` mantém o layout do botão. */}
             {indo ? (
-              credito ? (
-                C.creditoIndo
-              ) : semMusica === "esperando" ? (
-                // Na barra fixa também: "Abrindo…" parado por minutos parecia travado.
-                `${locale === "es" ? "Grabando" : locale === "en" ? "Recording" : "Gravando"} ${Math.floor(esperaSeg / 60)}:${String(esperaSeg % 60).padStart(2, "0")}`
-              ) : (
-                C.abrindoCurto
-              )
+              <span key="indo" className="contents">
+                {credito
+                  ? C.creditoIndo
+                  : semMusica === "esperando"
+                    ? // Na barra fixa também: "Abrindo…" parado por minutos parecia travado.
+                      `${locale === "es" ? "Grabando" : locale === "en" ? "Recording" : "Gravando"} ${Math.floor(esperaSeg / 60)}:${String(esperaSeg % 60).padStart(2, "0")}`
+                    : C.abrindoCurto}
+              </span>
             ) : (
-              <>
+              <span key="parado" className="contents">
                 <Check className="h-4 w-4" /> {credito ? C.creditoCtaCurto : C.ctaCurto}
-              </>
+              </span>
             )}
           </Button>
         </div>
