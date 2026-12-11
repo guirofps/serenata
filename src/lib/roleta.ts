@@ -1,4 +1,4 @@
-// TESTE `roleta_checkout` (Serenata, funil pt, Ralph, 11/12): ao abrir a folha
+// TESTE `roleta_checkout` (Serenata em 11/12, Ballad em 11/12; Ralph): ao abrir a folha
 // do pagamento, uma roleta de 4 giros que termina em 10% de desconto.
 //
 //   A = a folha de sempre.
@@ -15,6 +15,13 @@
 // por sorteio de verdade pede autorização (Lei 5.768/71), o motivo de o sorteio
 // da JBL ter saído do ar em 27/09. Pelo mesmo motivo a roda só tem fatias que
 // saem (`FATIAS`): nada de "R$ 200 OFF" que ninguém ganha. Sem relógio falso.
+//
+// ── NA BALLAD ────────────────────────────────────────────────────
+//
+// Inglês e espanhol, o mesmo cupom, o desconto na moeda do país (`comPorcento`,
+// `mercados.ts`). A roleta vem ANTES da folha, não por cima: a folha do Stripe e
+// o cartão da dLocal criam a cobrança ao montar, e ela nasceria no preço cheio.
+// O `/es` da Serenata (Perfect Pay, em dólar) fica de fora.
 //
 // ── QUEM ENTRA NA CONTA ──────────────────────────────────────────
 //
@@ -39,8 +46,89 @@ export const GRAUS_POR_FATIA = 360 / FATIAS.length;
 
 /** Pela inicial: renomear B -> B2 pra desgrudar sorteados não desliga em silêncio. */
 export function roletaLigada(variante: string | null | undefined, locale: string, ballad: boolean): boolean {
-  if (locale !== "pt" || ballad) return false;
+  if (ballad ? locale !== "en" && locale !== "es" : locale !== "pt") return false;
   return String(variante ?? "").trim().toUpperCase().startsWith("B");
+}
+
+// ── OS TEXTOS ────────────────────────────────────────────────────
+//
+// Redação por país, não tradução. Em nenhum deles entra sorte, sorteio ou chance
+// (ver o topo). A Espanha chama giro de "tirada"; a Argentina fala de vos.
+export type TextosRoleta = {
+  titulo: string;
+  sub: string;
+  tituloFim: string;
+  subFim: string;
+  girando: string;
+  deu: (porcento: number) => string;
+  restam: (n: number) => string;
+  girar: string;
+  deNovo: string;
+  aplicar: string;
+  semDesconto: string;
+};
+
+const ES: TextosRoleta = {
+  titulo: `¡Ganaste ${MAX_GIROS} giros gratis!`,
+  sub: "Gira la ruleta y desbloquea un beneficio exclusivo",
+  tituloFim: `Desbloqueaste un ${PORCENTO_FINAL}% de descuento 🎉`,
+  subFim: "Solo aplícalo y tu pedido queda con el nuevo precio.",
+  girando: "Girando…",
+  deu: (p) => `Salió ${p}%. ¡Gira otra vez!`,
+  restam: (n) => `Giros restantes: ${n}`,
+  girar: "Girar",
+  deNovo: "Girar otra vez",
+  aplicar: `Aplicar mi ${PORCENTO_FINAL}% de descuento`,
+  semDesconto: "Continuar sin descuento",
+};
+
+const TEXTOS: Record<"pt" | "en" | "es" | "espanha" | "argentina", TextosRoleta> = {
+  pt: {
+    titulo: `Você ganhou ${MAX_GIROS} giros grátis!`,
+    sub: "Gire a roleta e desbloqueie um benefício exclusivo",
+    tituloFim: `Você desbloqueou ${PORCENTO_FINAL}% de desconto 🎉`,
+    subFim: "É só aplicar, o valor já cai no seu pedido.",
+    girando: "Girando…",
+    deu: (p) => `Deu ${p}%. Gire de novo!`,
+    restam: (n) => `Giros restantes: ${n}`,
+    girar: "Girar",
+    deNovo: "Girar de novo",
+    aplicar: `Aplicar ${PORCENTO_FINAL}% de desconto`,
+    semDesconto: "Continuar sem desconto",
+  },
+  en: {
+    titulo: `You've got ${MAX_GIROS} free spins!`,
+    sub: "Spin the wheel and unlock an exclusive perk",
+    tituloFim: `You unlocked ${PORCENTO_FINAL}% off 🎉`,
+    subFim: "Apply it and your order updates to the new price.",
+    girando: "Spinning…",
+    deu: (p) => `${p}% off. Spin again!`,
+    restam: (n) => `Spins left: ${n}`,
+    girar: "Spin",
+    deNovo: "Spin again",
+    aplicar: `Apply my ${PORCENTO_FINAL}% off`,
+    semDesconto: "Continue without the discount",
+  },
+  es: ES,
+  espanha: {
+    ...ES,
+    titulo: `¡Tienes ${MAX_GIROS} tiradas gratis!`,
+    tituloFim: `Has desbloqueado un ${PORCENTO_FINAL}% de descuento 🎉`,
+    deu: (p) => `Ha salido un ${p}%. ¡Gira otra vez!`,
+    restam: (n) => `Tiradas restantes: ${n}`,
+  },
+  argentina: {
+    ...ES,
+    sub: "Girá la ruleta y desbloqueá un beneficio exclusivo",
+    subFim: "Aplicalo y tu pedido queda con el nuevo precio.",
+    deu: (p) => `Salió ${p}%. ¡Girá otra vez!`,
+  },
+};
+
+/** `conteudo` é o espanhol do país (`Mercado.conteudo`); fora dos dois com redação própria, o neutro. */
+export function textosDaRoleta(locale: string, conteudo?: string | null): TextosRoleta {
+  if (locale === "es") return conteudo === "espanha" || conteudo === "argentina" ? TEXTOS[conteudo] : TEXTOS.es;
+  return locale === "en" ? TEXTOS.en : TEXTOS.pt;
 }
 
 export function podeVerRoleta(q: {

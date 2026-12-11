@@ -11,6 +11,8 @@ import { paisDaRequisicao } from "@/lib/pais-requisicao.server";
 import { marcarMoedaDoPedido } from "@/lib/pais-quiz";
 import { impressaoDoCorpo } from "@/lib/impressao-corpo";
 import { contaStripeDoQuiz } from "@/lib/stripe-conta";
+import { porcentoDaRoleta } from "@/lib/cupom";
+import { marcarCupomDoPedido } from "@/lib/cupom-pedido";
 import { chaveDepoisDaMorta, decidirSessao } from "@/lib/stripe-sessao-viva";
 
 // O CHECKOUT DA BALLAD GIFT, do lado do servidor.
@@ -54,9 +56,13 @@ export async function valorLocalDaSessao(
   attribution: unknown,
   mercado: Mercado,
   bracoEnviado?: unknown,
-): Promise<{ valorLocal: number; valorDoPedido: number; bracoPreco: string | null }> {
+  /** O cupom da folha. Só o da roleta (11/12) desconta; o resto é ignorado. */
+  cupom?: string | null,
+): Promise<{ valorLocal: number; valorDoPedido: number; bracoPreco: string | null; cupom: string | null }> {
   const centavos = await valorCentavosDaSessao(db, attribution);
-  if (!mercado.teste) return { ...valorLocalDoBraco(mercado, centavos, null), bracoPreco: null };
+  const porcento = porcentoDaRoleta(cupom);
+  const aplicado = porcento ? String(cupom).trim().toUpperCase() : null;
+  if (!mercado.teste) return { ...valorLocalDoBraco(mercado, centavos, null, porcento), bracoPreco: null, cupom: aplicado };
   let braco = CONTROLE_LOCAL;
   let ligado = false;
   try {
@@ -74,7 +80,7 @@ export async function valorLocalDaSessao(
   } catch (err) {
     console.error(`[preco-local] linha ${mercado.teste.id} não lida, cobrando o controle:`, err);
   }
-  return { ...valorLocalDoBraco(mercado, centavos, braco), bracoPreco: ligado ? braco : null };
+  return { ...valorLocalDoBraco(mercado, centavos, braco, porcento), bracoPreco: ligado ? braco : null, cupom: aplicado };
 }
 
 export function urlDoSite(): string {
@@ -93,7 +99,7 @@ export type ResultadoCheckout =
   | { ok: false; erro: "sem-musica" | "ja-pago" | "indisponivel" | "falhou" };
 
 export const criarCheckoutStripe = createServerFn({ method: "POST" })
-  .validator((data: { sessionId: string; bracoLocal?: string }) => data)
+  .validator((data: { sessionId: string; bracoLocal?: string; cupom?: string }) => data)
   .handler(async ({ data }): Promise<ResultadoCheckout> => {
     // Só a marca que vende em dólar. A Serenata nunca abre isto, nem por engano.
     if (MARCA_ATIVA.chave !== "ballad" || !process.env.STRIPE_SECRET_KEY) {
@@ -144,11 +150,12 @@ export const criarCheckoutStripe = createServerFn({ method: "POST" })
     const moeda = mercado.moeda;
     // O pedido grava o dólar do que se COBROU (o México tem preço próprio, $199).
     // Na Colômbia o valor é o do braço do `preco_co` (`valorLocalDaSessao`).
-    const { valorLocal: valorNaMoeda, valorDoPedido, bracoPreco } = await valorLocalDaSessao(
+    const { valorLocal: valorNaMoeda, valorDoPedido, bracoPreco, cupom } = await valorLocalDaSessao(
       db,
       quiz.attribution,
       mercado,
       data.bracoLocal,
+      data.cupom,
     );
     // Teste `stripe_conta` (03/11): qual conta cobra (ver `stripe-conta.ts`).
     const conta = contaStripeDoQuiz(String(quiz.id));
@@ -281,6 +288,7 @@ export const criarCheckoutStripe = createServerFn({ method: "POST" })
       // A moeda e o valor local num update à parte: sem as colunas da migration
       // de 29/10, o pedido nasce igual e só este registro se perde.
       await marcarMoedaDoPedido(db, `stripe:${sessao.id}`, { moeda, valorMoeda: valorNaMoeda, pais });
+      await marcarCupomDoPedido(db, `stripe:${sessao.id}`, cupom);
 
       await db.from("funnel_events").insert({
         event_name: "stripe_checkout_criado",
@@ -293,6 +301,7 @@ export const criarCheckoutStripe = createServerFn({ method: "POST" })
           pais,
           conta,
           ...(bracoPreco ? { braco_preco: bracoPreco } : {}),
+          ...(cupom ? { cupom } : {}),
         },
       });
       return {

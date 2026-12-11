@@ -298,6 +298,35 @@ export function valorNaMoeda(m: Mercado, centavosUsd: number, braco?: string | n
   return doBraco ?? m.precos[centavosUsd] ?? porCambio(m, centavosUsd);
 }
 
+/**
+ * O degrau do preço com desconto em cada moeda (unidade menor): o peso mexicano
+ * e o sol inteiros, o colombiano de 100 em 100, o chileno e o argentino de 10 em
+ * 10. Dólar e euro ficam nos centavos.
+ */
+const DEGRAU: Readonly<Record<Moeda, number>> = { usd: 1, eur: 1, mxn: 100, pen: 100, cop: 10000, clp: 10, ars: 1000 };
+
+/**
+ * Um preço local com `porcento`% a menos (a roleta da Ballad, 11/12). Arredonda
+ * PRA BAIXO no degrau da moeda: $199 MXN com 10% é $179, não $179.10, e o
+ * desconto nunca sai menor do que o anunciado. Zero (ou lixo) = o mesmo valor.
+ * A tela e os três caixas usam esta função.
+ */
+export function comPorcento(m: Mercado, unidadeMenor: number, porcento: number | null | undefined): number {
+  const p = Number(porcento);
+  if (!(p > 0 && p < 100)) return unidadeMenor;
+  const degrau = DEGRAU[m.moeda];
+  return Math.floor((unidadeMenor * (100 - p)) / 100 / degrau) * degrau;
+}
+
+/** "US$ 19" com 10% → "US$ 17.10"; "$19" → "$17.10". O mesmo texto, outro número. */
+export function textoUsdComPorcento(textoUsd: string, porcento: number | null | undefined): string {
+  const centavos = centavosDoTexto(textoUsd);
+  if (centavos == null) return textoUsd;
+  const com = comPorcento(MERCADOS.US, centavos, porcento);
+  if (com === centavos) return textoUsd;
+  return String(textoUsd).replace(/\d+(?:[.,]\d{1,2})?/, com % 100 === 0 ? String(com / 100) : (com / 100).toFixed(2));
+}
+
 /** A tabela de um braço do teste do país. `hasOwnProperty`: "constructor" não é braço. */
 function precosDoBraco(m: Mercado, braco: string | null | undefined): Readonly<Record<number, number>> | null {
   const bracos = m.teste?.bracos;
@@ -337,12 +366,17 @@ export function casasDaMoeda(moeda: string | null | undefined): 0 | 2 {
  * (TikTok, GA4, Google) têm que mandar o MESMO número, não os US$ 19 da tela
  * americana. Nos EUA, ou com país desconhecido, o mesmo valor.
  */
-export function valorUsdNoPais(valorUsd: number, pais: string | null | undefined, braco?: string | null): number {
+export function valorUsdNoPais(
+  valorUsd: number,
+  pais: string | null | undefined,
+  braco?: string | null,
+  porcento?: number | null,
+): number {
   const m = mercadoDoPais(pais);
-  if (m.moeda === "usd") return valorUsd;
+  if (m.moeda === "usd" && !porcento) return valorUsd;
   const centavos = Math.round(valorUsd * 100);
   if (!(centavos > 0)) return valorUsd;
-  return usdDe(m, valorNaMoeda(m, centavos, braco)) / 100;
+  return usdDe(m, comPorcento(m, valorNaMoeda(m, centavos, braco), porcento)) / 100;
 }
 
 /** Valor em unidade MAIOR (o que a dLocal devolve, "199.00") → unidade menor do mercado. */
@@ -417,11 +451,16 @@ export function centavosDoTexto(textoUsd: string): number | null {
  * O texto de um preço em dólar escrito na moeda do mercado, pela MESMA tabela
  * do caixa. EUA (ou texto sem número) = `null`: a tela fica em dólar.
  */
-export function textoNaMoeda(m: Mercado, textoUsd: string, braco?: string | null): string | null {
+export function textoNaMoeda(
+  m: Mercado,
+  textoUsd: string,
+  braco?: string | null,
+  porcento?: number | null,
+): string | null {
   if (m.moeda === "usd") return null;
   const centavos = centavosDoTexto(textoUsd);
   if (centavos == null) return null;
-  return formatarNaMoeda(m, valorNaMoeda(m, centavos, braco));
+  return formatarNaMoeda(m, comPorcento(m, valorNaMoeda(m, centavos, braco), porcento));
 }
 
 /** Os mercados que não cobram em dólar: um `<span>` de preço por moeda na tela. */

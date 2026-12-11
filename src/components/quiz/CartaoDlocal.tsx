@@ -75,12 +75,17 @@ export function CartaoDlocal({
   precoTexto,
   aoSemMusica,
   aoSemCartao,
+  cupom,
+  porcento,
 }: {
   pais: PaisCartaoDlocal;
   precoTexto: string;
   aoSemMusica: () => void;
   /** "Pagar en efectivo o transferencia": a folha da dLocal de sempre. Sem ela, o botão não aparece. */
   aoSemCartao?: () => void;
+  /** O cupom da roleta e quanto ele tira, quando ela foi aplicada. */
+  cupom?: string;
+  porcento?: number;
 }) {
   const [fase, setFase] = useState<Fase>("abrindo");
   const [tentativa, setTentativa] = useState(0);
@@ -122,7 +127,7 @@ export function CartaoDlocal({
     setErroCartao(false);
     campo.current?.destroy?.();
     campo.current = null;
-    Promise.all([criarCartaoDlocal({ data: { sessionId: getOrCreateSessionId(), bracoLocal: bracoLocalParaEnviar() } }), carregarSdk()])
+    Promise.all([criarCartaoDlocal({ data: { sessionId: getOrCreateSessionId(), bracoLocal: bracoLocalParaEnviar(), cupom } }), carregarSdk()])
       .then(async ([r, s]) => {
         if (!vivo) return;
         if (!r.ok) {
@@ -375,7 +380,7 @@ export function CartaoDlocal({
               // O número do SERVIDOR, não o da tela: é o que a cobrança debita.
               T.pagar(valorCobrado)
             ) : (
-              <NaMoeda texto={precoTexto} como={T.pagar} />
+              <NaMoeda texto={precoTexto} porcento={porcento} como={T.pagar} />
             )}
           </Button>
           <p className="flex items-center justify-center gap-1.5 text-center text-[11px] text-muted-foreground">

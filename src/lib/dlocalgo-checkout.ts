@@ -5,6 +5,7 @@ import { marcarSeVeioDeEmail } from "@/lib/toque-email.server";
 import { mercadoDoPais } from "@/lib/mercados";
 import { paisDaRequisicao } from "@/lib/pais-requisicao.server";
 import { marcarMoedaDoPedido } from "@/lib/pais-quiz";
+import { marcarCupomDoPedido } from "@/lib/cupom-pedido";
 import { valorLocalDaSessao, urlDoSite } from "@/lib/stripe-checkout";
 import { nomeCompletoValido } from "@/lib/documento-mx";
 import { paisTemDocumento, validarDocumento } from "@/lib/documento-pais";
@@ -38,12 +39,14 @@ export type ResultadoCheckoutDlocal =
   | { ok: false; erro: "sem-musica" | "ja-pago" | "indisponivel" | "falhou" | "documento" };
 
 export const criarCheckoutDlocal = createServerFn({ method: "POST" })
-  .validator((data: { sessionId: string; nome?: string; documento?: string; metodo?: string; semDocumento?: boolean; bracoLocal?: string }) => ({
+  .validator((data: { sessionId: string; nome?: string; documento?: string; metodo?: string; semDocumento?: boolean; bracoLocal?: string; cupom?: string }) => ({
     sessionId: String(data?.sessionId ?? "").slice(0, 100),
     // Teste de preço do país (`preco_co`, 12/11): o braço que a folha mostra.
     // Não é o valor: o servidor confere o braço e tira o número da tabela
     // (`valorLocalDaSessao`).
     bracoLocal: typeof data?.bracoLocal === "string" ? data.bracoLocal.slice(0, 24) : undefined,
+    // O cupom da roleta (11/12). Só o código viaja; o valor sai do servidor.
+    cupom: typeof data?.cupom === "string" ? data.cupom.slice(0, 24) : undefined,
     nome: String(data?.nome ?? "").trim().replace(/\s+/g, " ").slice(0, 100),
     documento: String(data?.documento ?? "").slice(0, 40),
     // Teste `documento_depois` (31/10): a página da dLocal pede o documento. Não
@@ -99,11 +102,12 @@ export const criarCheckoutDlocal = createServerFn({ method: "POST" })
       .limit(1);
     if (jaPago?.length) return { ok: false, erro: "ja-pago" };
 
-    const { valorLocal: valorMxn, valorDoPedido, bracoPreco } = await valorLocalDaSessao(
+    const { valorLocal: valorMxn, valorDoPedido, bracoPreco, cupom } = await valorLocalDaSessao(
       db,
       quiz.attribution,
       mercado,
       data.bracoLocal,
+      data.cupom,
     );
 
     // REABRIR A FOLHA NÃO CRIA OUTRA FICHA: a pendente deste quiz, do mesmo
@@ -225,6 +229,7 @@ export const criarCheckoutDlocal = createServerFn({ method: "POST" })
       if (error) throw new Error(error.message);
       await marcarSeVeioDeEmail(db, `dlocalgo:${p.id}`);
       await marcarMoedaDoPedido(db, `dlocalgo:${p.id}`, { moeda: mercado.moeda, valorMoeda: valorMxn, pais });
+      await marcarCupomDoPedido(db, `dlocalgo:${p.id}`, cupom);
       await db.from("funnel_events").insert({
         event_name: "dlocal_checkout_criado",
         session_id: sessionId,
@@ -233,6 +238,7 @@ export const criarCheckoutDlocal = createServerFn({ method: "POST" })
           valor_centavos: valorDoPedido,
           valor_mxn: valorMxn,
           ...(bracoPreco ? { braco_preco: bracoPreco } : {}),
+          ...(cupom ? { cupom } : {}),
         },
       });
       return { ok: true, url: p.redirect_url, pagamentoId: p.id };

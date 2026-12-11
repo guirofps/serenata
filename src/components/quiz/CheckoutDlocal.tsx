@@ -60,6 +60,7 @@ export function CheckoutDlocal({
   metodoInicial,
   textoComo,
   aoTrocar,
+  cupom,
 }: {
   pais: PaisDocumento;
   aoVoltar: () => void;
@@ -72,6 +73,8 @@ export function CheckoutDlocal({
   metodoInicial?: MetodoDlocal;
   textoComo?: string;
   aoTrocar?: () => void;
+  /** O cupom da roleta, quando ela foi aplicada. */
+  cupom?: string;
 }) {
   const T = pais === "AR" ? T_AR : T_TU;
   const [erro, setErro] = useState(false);
@@ -143,6 +146,7 @@ export function CheckoutDlocal({
       data: {
         sessionId: getOrCreateSessionId(),
         bracoLocal: bracoLocalParaEnviar(),
+        cupom,
         ...dados,
         ...(metodo ? { metodo } : {}),
         ...(dados.documento ? {} : { semDocumento: true }),

@@ -8,10 +8,10 @@ import { mercadoDoPais, type Mercado } from "@/lib/mercados";
 import { bracoLocalCobravel, configDoTesteLocal, textosPorBraco } from "@/lib/preco-local";
 
 /** Os textos por braço de um preço, com a config viva. Ver `textosPorBraco`. */
-export function textosPorBracoNaTela(mercado: Mercado, textoUsd: string) {
+export function textosPorBracoNaTela(mercado: Mercado, textoUsd: string, porcento?: number | null) {
   // Antes de ler a config: o `NaMoeda` chama isto pra cada moeda de cada preço.
   if (!mercado.teste) return null;
-  return textosPorBraco(mercado, textoUsd, configAtual());
+  return textosPorBraco(mercado, textoUsd, configAtual(), porcento);
 }
 
 /** O mercado do país desta página (o `data-pais`), quando ele tem teste de preço LIGADO. */

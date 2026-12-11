@@ -21,9 +21,9 @@ import {
   planoControle,
   variantesComPlano,
 } from "@/lib/preco";
-import { PrecoCurto, PrecoDaOferta } from "@/components/quiz/PrecoDaOferta";
-import { ROLETA10, descontoNaTela } from "@/lib/cupom";
-import { EXP_ROLETA, guardarRoleta, podeVerRoleta, roletaGuardada, roletaLigada } from "@/lib/roleta";
+import { NaMoeda, PrecoCurto, PrecoDaOferta } from "@/components/quiz/PrecoDaOferta";
+import { ROLETA10, descontoNaTela, porcentoDaRoleta } from "@/lib/cupom";
+import { EXP_ROLETA, guardarRoleta, podeVerRoleta, roletaGuardada, roletaLigada, textosDaRoleta } from "@/lib/roleta";
 import { RoletaDesconto } from "@/components/quiz/RoletaDesconto";
 import { paisDaTela, valorDoCheckout } from "@/lib/valor-conversao";
 import { bracoLocalDaTela } from "@/lib/preco-local-tela";
@@ -700,6 +700,10 @@ export function TelaOferta({ aoVoltar, locale = "pt" }: { aoVoltar: () => void; 
   // O que a roleta libera, pela MESMA conta da cobrança. `null` (cupom vencido,
   // preço no piso) = não há desconto pra prometer, então não há roleta.
   const ganhoDaRoleta = descontoNaTela(ROLETA10, locale, baseDaPessoaC);
+  // Na Ballad o desconto é em % sobre o preço do país (`porcentoDaRoleta`), e
+  // `descontado` (contas em real) é sempre nulo lá. `pctRoleta` = já aplicada.
+  const pctRoleta = ehBallad() ? porcentoDaRoleta(cupom) : 0;
+  const pctQueARoletaDa = ehBallad() ? porcentoDaRoleta(ROLETA10) : 0;
   const [roletaAberta, setRoletaAberta] = useState(false);
   const setCupom = useQuizStore((s) => s.setCupom);
 
@@ -719,6 +723,7 @@ export function TelaOferta({ aoVoltar, locale = "pt" }: { aoVoltar: () => void; 
       pais: paisDaTela(),
       // Na Colômbia em teste de preço (`preco_co`), o do braço desta pessoa.
       braco: bracoLocalDaTela(),
+      porcento: pctRoleta,
     });
     // O "pôr no carrinho" pro TikTok: abriu a oferta. Ver `carrinhoTiktok`.
     carrinhoTiktok({ valor, moeda: locale === "pt" ? "BRL" : "USD" });
@@ -1079,6 +1084,7 @@ export function TelaOferta({ aoVoltar, locale = "pt" }: { aoVoltar: () => void; 
       comConviteCentavos: conviteFinalC,
       pais: paisDaTela(),
       braco: bracoLocalDaTela(),
+      porcento: pctRoleta,
     });
     trackEvent("checkout_click", { valor: valorCheckout, locale, preco: plano.texto });
 
@@ -1146,7 +1152,6 @@ export function TelaOferta({ aoVoltar, locale = "pt" }: { aoVoltar: () => void; 
       // sessão; a roleta abre por cima da folha só no B.
       if (
         ganhoDaRoleta &&
-        !ehBallad() &&
         podeVerRoleta({
           temCupom: Boolean(descontado),
           temConvite: comConvite,
@@ -1193,6 +1198,18 @@ export function TelaOferta({ aoVoltar, locale = "pt" }: { aoVoltar: () => void; 
     // espanhol do `/es` (hispanos dos EUA): o gateway é do PAÍS, não do idioma.
     if (locale === "en" || ehBallad()) {
       trackEvent("stripe_checkout_pediu", { valor: valorCheckout });
+      // TESTE `roleta_checkout` (11/12). Aqui a roleta vem ANTES da folha: a
+      // folha cria a cobrança ao montar (ver `roleta.ts`).
+      if (
+        pctQueARoletaDa > 0 &&
+        podeVerRoleta({ temCupom: pctRoleta > 0, temConvite: comConvite, temCredito: false, pixAberto: false })
+      ) {
+        const braco = varianteDe(EXP_ROLETA);
+        void trackEventOnce("roleta_exposto", "v1", { braco, valor: valorCheckout, pais: paisDaTela(), locale });
+        if (roletaLigada(braco, locale, true) && !roletaGuardada(getOrCreateSessionId()).fechou) {
+          setRoletaAberta(true);
+        }
+      }
       setPagandoComStripe(plano.texto);
       setIndo(false);
       return;
@@ -1275,6 +1292,7 @@ export function TelaOferta({ aoVoltar, locale = "pt" }: { aoVoltar: () => void; 
 
       {pagandoComPix && roletaAberta && ganhoDaRoleta && (
         <RoletaDesconto
+          textos={textosDaRoleta("pt")}
           girosIniciais={roletaGuardada(getOrCreateSessionId()).giros}
           precoCheio={ganhoDaRoleta.de}
           precoComDesconto={ganhoDaRoleta.por}
@@ -1299,10 +1317,39 @@ export function TelaOferta({ aoVoltar, locale = "pt" }: { aoVoltar: () => void; 
         />
       )}
 
-      {pagandoComStripe && (
+      {pagandoComStripe && roletaAberta && (
+        <RoletaDesconto
+          textos={textosDaRoleta(locale, mercado?.conteudo)}
+          girosIniciais={roletaGuardada(getOrCreateSessionId()).giros}
+          precoCheio={<NaMoeda texto={pagandoComStripe} />}
+          precoComDesconto={<NaMoeda texto={pagandoComStripe} porcento={pctQueARoletaDa} />}
+          aoGirar={(giros) => guardarRoleta(getOrCreateSessionId(), { giros, fechou: false })}
+          aoAplicar={() => {
+            trackEvent("roleta_aplicou", { porcento: pctQueARoletaDa, pais: paisDaTela() });
+            setCupom(ROLETA10);
+            setRoletaAberta(false);
+          }}
+          aoDispensar={(giros) => {
+            trackEvent("roleta_fechou", { giros });
+            guardarRoleta(getOrCreateSessionId(), { giros, fechou: true });
+            setRoletaAberta(false);
+          }}
+          // O voltar do celular desiste da compra, não do desconto: os giros
+          // ficam na aba e ela continua de onde parou.
+          aoVoltar={() => {
+            trackEvent("roleta_fechou", { pelo: "voltar" });
+            setRoletaAberta(false);
+            setPagandoComStripe(null);
+          }}
+        />
+      )}
+
+      {pagandoComStripe && !roletaAberta && (
         <CheckoutStripe
           locale={locale}
           precoTexto={pagandoComStripe}
+          cupom={pctRoleta ? ROLETA10 : undefined}
+          porcento={pctRoleta || undefined}
           aoFechar={() => setPagandoComStripe(null)}
           aoSemMusica={() => {
             setPagandoComStripe(null);
@@ -1395,7 +1442,17 @@ export function TelaOferta({ aoVoltar, locale = "pt" }: { aoVoltar: () => void; 
             <div className="mt-4">
               {/* Com cupom, a âncora deixa de ser o preço inventado e passa a ser
               o preço REAL de quem não tem cupom. É mais forte e é verdade. */}
-              <PrecoDaOferta locale={locale} hojePor={C.hojePor} descontado={descontado} />
+              <PrecoDaOferta
+                locale={locale}
+                hojePor={C.hojePor}
+                descontado={descontado}
+                porcento={pctRoleta || undefined}
+              />
+              {pctRoleta > 0 && (
+                <p className="mt-1.5 inline-block rounded-full bg-emerald-600/10 px-3 py-1 text-xs font-semibold text-emerald-700">
+                  {locale === "es" ? `${pctRoleta}% de descuento aplicado` : `${pctRoleta}% off applied`}
+                </p>
+              )}
               {comConvite && (
                 <p className="mt-1.5 inline-block rounded-full bg-emerald-600/10 px-3 py-1 text-xs font-semibold text-emerald-700">
                   Convite de amigo: {convitePct}% off, você paga{" "}
@@ -1631,6 +1688,7 @@ export function TelaOferta({ aoVoltar, locale = "pt" }: { aoVoltar: () => void; 
               <PrecoCurto
                 locale={locale}
                 descontado={descontado}
+                porcento={pctRoleta || undefined}
                 className="font-display text-lg font-semibold leading-tight"
               />
             )}

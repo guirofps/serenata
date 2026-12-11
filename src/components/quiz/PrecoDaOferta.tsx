@@ -4,7 +4,7 @@ import type { Locale } from "@/lib/i18n";
 import type { Cupom } from "@/lib/cupom";
 import { EXP_PRECO, planoCobravelDe, planoControle, variantesComPlano } from "@/lib/preco";
 import { ehBallad } from "@/lib/marca-identidade";
-import { MERCADOS_LOCAIS, textoNaMoeda } from "@/lib/mercados";
+import { MERCADOS_LOCAIS, textoNaMoeda, textoUsdComPorcento } from "@/lib/mercados";
 import { bracoLocalDaTela, idDoTesteLocal, paisEmTesteDePreco, textosPorBracoNaTela } from "@/lib/preco-local-tela";
 import { paisAtual } from "@/lib/mercado-es";
 import { trackEventOnce } from "@/lib/track";
@@ -39,21 +39,25 @@ export function NaMoeda({
   texto,
   como = (t) => t,
   semTeste = false,
+  porcento,
 }: {
   texto: string;
   como?: (preco: string) => string;
   semTeste?: boolean;
+  /** A roleta (11/12): o preço com este % a menos, na conta do caixa (`comPorcento`). Só na Ballad. */
+  porcento?: number;
 }) {
   if (!ehBallad()) return <>{como(texto)}</>;
   const locais = MERCADOS_LOCAIS.map((m) => ({
     moeda: m.moeda,
-    texto: textoNaMoeda(m, texto),
-    porBraco: semTeste ? null : textosPorBracoNaTela(m, texto),
+    texto: textoNaMoeda(m, texto, null, porcento),
+    porBraco: semTeste ? null : textosPorBracoNaTela(m, texto, porcento),
   })).filter((x): x is { moeda: typeof x.moeda; texto: string; porBraco: typeof x.porBraco } => !!x.texto);
-  if (!locais.length) return <>{como(texto)}</>;
+  const emDolar = textoUsdComPorcento(texto, porcento);
+  if (!locais.length) return <>{como(emDolar)}</>;
   return (
     <>
-      <span className="preco-usd">{como(texto)}</span>
+      <span className="preco-usd">{como(emDolar)}</span>
       {locais.map((x) => (
         <span key={x.moeda} className={`preco-${x.moeda}`}>
           {x.porBraco
@@ -114,12 +118,15 @@ export function PrecoDaOferta({
   locale,
   hojePor,
   descontado,
+  porcento,
 }: {
   locale: Locale;
   /** "hoje por" / "hoy por" — a ponte entre o riscado e o preço. */
   hojePor: string;
   /** O cupom da recuperação, quando é MESMO o dela. Ver `TelaOferta`. */
   descontado: Cupom | null;
+  /** A roleta aplicada na Ballad: o riscado vira o preço cheio do braço dela. */
+  porcento?: number;
 }) {
   // COM CUPOM NÃO HÁ TESTE.
   //
@@ -154,9 +161,9 @@ export function PrecoDaOferta({
         return (
           <Variante key={v} exp={EXP_PRECO} v={v}>
             <p className="text-sm text-muted-foreground">
-              <span className="line-through"><NaMoeda texto={plano.ancora} /></span> {hojePor}
+              <span className="line-through"><NaMoeda texto={porcento ? plano.texto : plano.ancora} /></span> {hojePor}
             </p>
-            <p className="font-display text-5xl font-semibold tracking-tight"><NaMoeda texto={plano.texto} /></p>
+            <p className="font-display text-5xl font-semibold tracking-tight"><NaMoeda texto={plano.texto} porcento={porcento} /></p>
           </Variante>
         );
       })}
@@ -176,9 +183,11 @@ export function PrecoCurto({
   locale,
   descontado,
   className,
+  porcento,
 }: {
   locale: Locale;
   descontado: Cupom | null;
+  porcento?: number;
   className: string;
 }) {
   if (descontado) {
@@ -188,7 +197,7 @@ export function PrecoCurto({
     <>
       {variantesComPlano(locale).map((v) => (
         <Variante key={v} exp={EXP_PRECO} v={v}>
-          <p className={className}><NaMoeda texto={planoCobravelDe(locale, v).texto} /></p>
+          <p className={className}><NaMoeda texto={planoCobravelDe(locale, v).texto} porcento={porcento} /></p>
         </Variante>
       ))}
     </>

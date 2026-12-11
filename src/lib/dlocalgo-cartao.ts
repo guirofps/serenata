@@ -5,6 +5,7 @@ import { marcarSeVeioDeEmail } from "@/lib/toque-email.server";
 import { formatarNaMoeda, mercadoDoPais } from "@/lib/mercados";
 import { paisDaRequisicao } from "@/lib/pais-requisicao.server";
 import { marcarMoedaDoPedido } from "@/lib/pais-quiz";
+import { marcarCupomDoPedido } from "@/lib/cupom-pedido";
 import { valorLocalDaSessao, urlDoSite } from "@/lib/stripe-checkout";
 import { nomeCompletoValido } from "@/lib/documento-mx";
 import { validarDocumento } from "@/lib/documento-pais";
@@ -99,10 +100,12 @@ async function evento(db: Db, sessionId: string, nome: string, dados: Record<str
 }
 
 export const criarCartaoDlocal = createServerFn({ method: "POST" })
-  .validator((data: { sessionId: string; bracoLocal?: string }) => ({
+  .validator((data: { sessionId: string; bracoLocal?: string; cupom?: string }) => ({
     sessionId: String(data?.sessionId ?? "").slice(0, 100),
     // Teste de preço do país (`preco_co`, 12/11): o braço que a folha mostra.
     bracoLocal: typeof data?.bracoLocal === "string" ? data.bracoLocal.slice(0, 24) : undefined,
+    // O cupom da roleta (11/12). Só o código viaja; o valor sai do servidor.
+    cupom: typeof data?.cupom === "string" ? data.cupom.slice(0, 24) : undefined,
   }))
   .handler(async ({ data }): Promise<ResultadoCriarCartao> => {
     const chaveSmartfields = process.env.DLOCALGO_SMARTFIELDS_KEY?.trim();
@@ -122,11 +125,12 @@ export const criarCartaoDlocal = createServerFn({ method: "POST" })
     const { quiz, musica } = achado;
     if (await quizPago(db, quiz.id)) return { ok: false, erro: "ja-pago" };
 
-    const { valorLocal, valorDoPedido, bracoPreco } = await valorLocalDaSessao(
+    const { valorLocal, valorDoPedido, bracoPreco, cupom } = await valorLocalDaSessao(
       db,
       quiz.attribution,
       mercado,
       data.bracoLocal,
+      data.cupom,
     );
 
     // REABRIR A FOLHA CRIA OUTRA COBRANÇA: o token do SDK vale pra uma
@@ -182,6 +186,7 @@ export const criarCartaoDlocal = createServerFn({ method: "POST" })
       if (error) throw new Error(error.message);
       await marcarSeVeioDeEmail(db, `dlocalgo:${p.id}`);
       await marcarMoedaDoPedido(db, `dlocalgo:${p.id}`, { moeda: mercado.moeda, valorMoeda: valorLocal, pais });
+      await marcarCupomDoPedido(db, `dlocalgo:${p.id}`, cupom);
       await evento(db, sessionId, "cartao_dlocal_criado", {
         pagamento: p.id,
         braco: bracoDe(quiz.attribution),
@@ -189,6 +194,7 @@ export const criarCartaoDlocal = createServerFn({ method: "POST" })
         valor_centavos: valorDoPedido,
         valor_local: valorLocal,
         ...(bracoPreco ? { braco_preco: bracoPreco } : {}),
+        ...(cupom ? { cupom } : {}),
       });
       return {
         ok: true,

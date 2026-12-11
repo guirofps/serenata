@@ -5,7 +5,7 @@ import { EXPERIMENTOS } from "./experimentos";
 import { FATIAS, GIROS, MAX_GIROS, PORCENTO_FINAL, fatiaNoPonteiro, lerRoleta, podeVerRoleta, roletaLigada, rotacaoDoGiro } from "./roleta";
 
 describe("a roleta do pagamento", () => {
-  it("só o B liga, só no funil pt e só na Serenata", () => {
+  it("só o B liga: funil pt na Serenata, inglês e espanhol na Ballad", () => {
     expect(roletaLigada("B", "pt", false)).toBe(true);
     expect(roletaLigada("B2", "pt", false)).toBe(true);
     expect(roletaLigada("A", "pt", false)).toBe(false);
@@ -13,6 +13,9 @@ describe("a roleta do pagamento", () => {
     expect(roletaLigada(null, "pt", false)).toBe(false);
     expect(roletaLigada("B", "es", false)).toBe(false);
     expect(roletaLigada("B", "pt", true)).toBe(false);
+    expect(roletaLigada("B", "en", true)).toBe(true);
+    expect(roletaLigada("B", "es", true)).toBe(true);
+    expect(roletaLigada("A", "es", true)).toBe(false);
   });
 
   it("quem já tem outro preço (cupom, convite, crédito) ou um PIX aberto não entra no teste", () => {

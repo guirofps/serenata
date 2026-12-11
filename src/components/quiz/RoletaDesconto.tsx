@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { trackEvent } from "@/lib/track";
-import { FATIAS, GIROS, GRAUS_POR_FATIA, MAX_GIROS, PORCENTO_FINAL, rotacaoDoGiro } from "@/lib/roleta";
+import { FATIAS, GIROS, GRAUS_POR_FATIA, MAX_GIROS, PORCENTO_FINAL, rotacaoDoGiro, type TextosRoleta } from "@/lib/roleta";
+import { usePausarVideosAtras, useVoltarFechaAFolha } from "@/lib/folha-pagamento";
 
 // A RODA DO TESTE `roleta_checkout`. As regras, e o que a copy não pode dizer,
 // estão em `roleta.ts`. Desenhada em SVG: sem imagem pra baixar numa tela em que
@@ -15,7 +16,19 @@ const COR: Record<number, string> = { 3: "#b5566a", 5: "#8f3347", 7: "#c08a3e", 
 const meia = ((GRAUS_POR_FATIA / 2) * Math.PI) / 180;
 const FATIA = `M0 0 L${(-100 * Math.sin(meia)).toFixed(3)} ${(-100 * Math.cos(meia)).toFixed(3)} A100 100 0 0 1 ${(100 * Math.sin(meia)).toFixed(3)} ${(-100 * Math.cos(meia)).toFixed(3)} Z`;
 
+/**
+ * Sem folha por baixo (Ballad), é a roleta que segura o voltar do celular e
+ * pausa os vídeos da oferta. Na Serenata quem faz isso é a folha do PIX.
+ */
+function FazDeFolha({ aoVoltar }: { aoVoltar: () => void }) {
+  usePausarVideosAtras();
+  useVoltarFechaAFolha(aoVoltar);
+  return null;
+}
+
 export function RoletaDesconto({
+  textos: T,
+  aoVoltar,
   girosIniciais,
   precoCheio,
   precoComDesconto,
@@ -23,10 +36,13 @@ export function RoletaDesconto({
   aoAplicar,
   aoDispensar,
 }: {
+  textos: TextosRoleta;
+  /** Só quando não há folha por baixo: o voltar do celular. */
+  aoVoltar?: () => void;
   /** Quantos ela já girou nesta aba (recarregou no meio). */
   girosIniciais: number;
-  precoCheio: string;
-  precoComDesconto: string;
+  precoCheio: ReactNode;
+  precoComDesconto: ReactNode;
   /** Um giro terminou: guarda na aba. */
   aoGirar: (feitos: number) => void;
   aoAplicar: () => void;
@@ -71,12 +87,13 @@ export function RoletaDesconto({
       aria-labelledby="roleta-titulo"
       className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-foreground/60 px-5 py-6 backdrop-blur-[3px]"
     >
+      {aoVoltar && <FazDeFolha aoVoltar={aoVoltar} />}
       <div className="w-full max-w-sm rounded-3xl border border-primary/10 bg-background px-5 pb-5 pt-6 text-center shadow-2xl">
         <h2 id="roleta-titulo" className="text-xl font-bold leading-tight">
-          {acabou ? `Você desbloqueou ${PORCENTO_FINAL}% de desconto 🎉` : `Você ganhou ${MAX_GIROS} giros grátis!`}
+          {acabou ? T.tituloFim : T.titulo}
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          {acabou ? "É só aplicar, o valor já cai no seu pedido." : "Gire a roleta e desbloqueie um benefício exclusivo"}
+          {acabou ? T.subFim : T.sub}
         </p>
 
         <div className="relative mx-auto mt-5 aspect-square w-[min(68vw,15rem,38vh)]">
@@ -114,20 +131,20 @@ export function RoletaDesconto({
 
         <div aria-live="polite" className="mt-4 min-h-[3.25rem]">
           {girando ? (
-            <p className="text-base font-semibold">Girando…</p>
+            <p className="text-base font-semibold">{T.girando}</p>
           ) : acabou ? (
             <p className="text-base">
               <span className="text-muted-foreground line-through">{precoCheio}</span>{" "}
               <span className="text-2xl font-bold text-primary">{precoComDesconto}</span>
             </p>
           ) : feitos > 0 ? (
-            <p className="text-base font-semibold">Deu {atual}%. Gire de novo!</p>
+            <p className="text-base font-semibold">{T.deu(atual)}</p>
           ) : null}
-          {!acabou && <p className="mt-0.5 text-sm text-muted-foreground">Giros restantes: {restam}</p>}
+          {!acabou && <p className="mt-0.5 text-sm text-muted-foreground">{T.restam(restam)}</p>}
         </div>
 
         <Button size="lg" className="mt-3 w-full text-base font-bold" disabled={girando} onClick={acabou ? aoAplicar : girar}>
-          {acabou ? `Aplicar ${PORCENTO_FINAL}% de desconto` : feitos > 0 ? "Girar de novo" : "Girar"}
+          {acabou ? T.aplicar : feitos > 0 ? T.deNovo : T.girar}
         </Button>
         {!girando && (
           <button
@@ -135,7 +152,7 @@ export function RoletaDesconto({
             onClick={() => aoDispensar(feitos)}
             className="mt-3 text-xs text-muted-foreground underline underline-offset-4"
           >
-            Continuar sem desconto
+            {T.semDesconto}
           </button>
         )}
       </div>

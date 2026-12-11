@@ -246,6 +246,17 @@ export function codigoAplicado(
 }
 
 /**
+ * A ROLETA NA BALLAD (11/12): quantos % o código tira, ou 0. Lá o preço é na
+ * moeda do país e o desconto sai de `comPorcento` (`mercados.ts`), não das
+ * contas em real deste arquivo. É o único cupom que os caixas da Ballad
+ * aceitam: MUSICA10, METADE e os outros devolvem 0.
+ */
+export function porcentoDaRoleta(codigo: string | null | undefined, agora = new Date()): number {
+  const c = acharCupom(codigo, agora);
+  return c && c.tipo === "percentual" && c.codigo === ROLETA10 ? c.porcento : 0;
+}
+
+/**
  * O desconto que a TELA mostra. Mesma conta da cobrança, então o número que
  * a pessoa lê é o que o QR cobra. Fora do português, só o cupom da
  * recuperação daquele idioma (o checkout dele é outro), com `porCentavos` nulo.

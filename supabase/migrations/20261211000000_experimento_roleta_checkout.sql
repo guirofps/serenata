@@ -1,6 +1,6 @@
 -- TESTE `roleta_checkout` (Serenata, 11/12): roleta de 4 giros por cima da folha
 -- do pagamento, que termina em 10% de desconto. Desenho em `src/lib/roleta.ts`.
--- Nasce DESLIGADO. Na Ballad não existe (o código recusa).
+-- Nasce DESLIGADO. A Ballad usa o MESMO id no banco dela (a nota lá é outra).
 insert into public.experimentos (id, ativo, exposicao_pct, nota, variantes)
 values (
   'roleta_checkout',

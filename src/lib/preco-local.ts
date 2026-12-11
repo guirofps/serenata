@@ -22,7 +22,7 @@
 // (`preco-local-tela.ts`) entram cada um com a sua config.
 
 import { bracoCobravel, type VariantePreco } from "./braco-cobravel";
-import { bracoTemPreco, textoNaMoeda, usdDe, valorNaMoeda, type Mercado } from "./mercados";
+import { bracoTemPreco, comPorcento, textoNaMoeda, usdDe, valorNaMoeda, type Mercado } from "./mercados";
 
 /** O braço que cobra a tabela de sempre do país. */
 export const CONTROLE_LOCAL = "A";
@@ -86,8 +86,10 @@ export function valorLocalDoBraco(
   mercado: Mercado,
   centavosUsd: number,
   braco: string | null | undefined,
+  /** O desconto da roleta (`porcentoDaRoleta`), sobre o preço do braço. */
+  porcento?: number | null,
 ): { valorLocal: number; valorDoPedido: number } {
-  const valorLocal = valorNaMoeda(mercado, centavosUsd, braco);
+  const valorLocal = comPorcento(mercado, valorNaMoeda(mercado, centavosUsd, braco), porcento);
   return { valorLocal, valorDoPedido: usdDe(mercado, valorLocal) };
 }
 
@@ -123,6 +125,7 @@ export function textosPorBraco(
   mercado: Mercado,
   textoUsd: string,
   config: readonly ConfigPublicaLocal[],
+  porcento?: number | null,
 ): { id: string; bracos: Array<{ nome: string; texto: string }> } | null {
   const cfg = configDoTesteLocal(mercado, config);
   if (!cfg || !mercado.teste) return null;
@@ -131,7 +134,7 @@ export function textosPorBraco(
     // O nome vira atributo `data-v`: só o charset que o painel aceita gravar.
     const nome = limparBraco(v?.nome);
     if (!nome) continue;
-    const texto = textoNaMoeda(mercado, textoUsd, bracoLocalCobravel(mercado, cfg, nome));
+    const texto = textoNaMoeda(mercado, textoUsd, bracoLocalCobravel(mercado, cfg, nome), porcento);
     if (texto == null) return null;
     bracos.push({ nome, texto });
   }

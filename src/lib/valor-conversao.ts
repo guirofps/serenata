@@ -24,9 +24,11 @@ export function noPaisDoAcesso(
   pais: string | null | undefined,
   /** O braço do teste de preço DO PAÍS (`bracoLocalDaTela()`, 12/11). País sem teste ignora. */
   braco?: string | null,
+  /** O desconto da roleta da Ballad (`porcentoDaRoleta`, 11/12). */
+  porcento?: number | null,
 ): number {
   if (!ehBallad() || locale === "pt") return valor;
-  return valorUsdNoPais(valor, pais, braco);
+  return valorUsdNoPais(valor, pais, braco, porcento);
 }
 
 // O VALOR QUE VAI PROS ANÚNCIOS (08/10).
@@ -102,6 +104,8 @@ export function valorDoCheckout(args: {
   pais?: string | null;
   /** `bracoLocalDaTela()`: na Colômbia em teste (`preco_co`), o preço do braço. */
   braco?: string | null;
+  /** O desconto da roleta da Ballad, em % (0 = nenhum). */
+  porcento?: number | null;
 }): number {
   if (args.locale === "es" && !ehBallad()) return args.valorDaTela;
   const valor =
@@ -110,5 +114,5 @@ export function valorDoCheckout(args: {
       : args.comConviteCentavos && args.comConviteCentavos > 0
         ? args.comConviteCentavos / 100
         : args.valorCobravel;
-  return noPaisDoAcesso(valor, args.locale, args.pais, args.braco);
+  return noPaisDoAcesso(valor, args.locale, args.pais, args.braco, args.porcento);
 }
