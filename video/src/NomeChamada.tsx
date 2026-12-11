@@ -19,11 +19,18 @@ const CTA_EM = 23.5;
 
 export type PalavraNome = { t: string; s: number; e: number };
 export type LinhaNome = { start: number; end: number; words: PalavraNome[] };
-export type PropsNome = { nome: string; audio: string; logo: string; linhas: LinhaNome[] };
+export type PropsNome = { nome: string; audio: string; logo: string; linhas: LinhaNome[]; idioma?: "pt" | "es" };
+
+// 09/12: versão em espanhol pra Ballad (os vídeos de nome em espanhol). Sem `idioma`, é o português de sempre.
+const TEXTOS = {
+  pt: { pergunta: "Sua esposa se chama", ouve: "Então ouve isso 👇", selo: "Uma música pra", cta1: "Faça uma música com", cta2: "o nome e a história dela", botao: "Ouça a prévia grátis", toque: "Clique em saiba mais" },
+  es: { pergunta: "¿Tu esposa se llama", ouve: "Entonces escucha esto 👇", selo: "Una canción para", cta1: "Haz una canción con", cta2: "su nombre y su historia", botao: "Escúchala GRATIS", toque: "Toca en Más información" },
+};
+type Textos = (typeof TEXTOS)["pt"];
 
 const semAcento = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z]/g, "");
 
-const Gancho: React.FC<{ nome: string }> = ({ nome }) => {
+const Gancho: React.FC<{ nome: string; tx: Textos }> = ({ nome, tx }) => {
   const t = useT();
   const op = fade(t, FIM_GANCHO, 0.25, 0.35);
   const e1 = suave(clamp(t / 0.4));
@@ -34,7 +41,7 @@ const Gancho: React.FC<{ nome: string }> = ({ nome }) => {
   return (
     <AbsoluteFill style={{ opacity: op, alignItems: "center", justifyContent: "center", padding: "0 70px", textAlign: "center" }}>
       <div style={{ fontFamily: POPPINS, fontWeight: 600, color: CREME, fontSize: 74, lineHeight: 1.1, opacity: e1, transform: `translateY(${(1 - e1) * 30}px)` }}>
-        Sua esposa se chama
+        {tx.pergunta}
       </div>
       <div
         style={{
@@ -45,13 +52,13 @@ const Gancho: React.FC<{ nome: string }> = ({ nome }) => {
         {nome}?
       </div>
       <div style={{ fontFamily: POPPINS, fontWeight: 700, color: CREME, fontSize: 64, marginTop: 46, opacity: e3, transform: `translateY(${(1 - e3) * 24}px)` }}>
-        Então ouve isso 👇
+        {tx.ouve}
       </div>
     </AbsoluteFill>
   );
 };
 
-const Letra: React.FC<{ nome: string; linhas: LinhaNome[]; audio: string }> = ({ nome, linhas, audio }) => {
+const Letra: React.FC<{ nome: string; linhas: LinhaNome[]; audio: string; tx: Textos }> = ({ nome, linhas, audio, tx }) => {
   const t = useT();
   const op = Math.min(clamp((t - FIM_GANCHO + 0.2) / 0.4), clamp((CTA_EM + 0.2 - t) / 0.4));
   if (op <= 0) return null;
@@ -79,7 +86,7 @@ const Letra: React.FC<{ nome: string; linhas: LinhaNome[]; audio: string }> = ({
       <div style={{ position: "absolute", top: 210, left: 0, right: 0, textAlign: "center" }}>
         <div style={{ display: "inline-flex", alignItems: "center", gap: 16, padding: "18px 38px", borderRadius: 999, background: "rgba(125,43,58,0.55)", border: `2px solid ${OURO}55` }}>
           <Coracao tam={40} cor={OURO} />
-          <span style={{ fontFamily: POPPINS, fontWeight: 600, color: CREME, fontSize: 44 }}>Uma música pra {nome}</span>
+          <span style={{ fontFamily: POPPINS, fontWeight: 600, color: CREME, fontSize: 44 }}>{tx.selo} {nome}</span>
         </div>
       </div>
       <div style={{ position: "absolute", top: 640, left: 80, right: 80, textAlign: "center" }}>
@@ -93,37 +100,38 @@ const Letra: React.FC<{ nome: string; linhas: LinhaNome[]; audio: string }> = ({
   );
 };
 
-const Chamada: React.FC<{ logo: string }> = ({ logo }) => {
+const Chamada: React.FC<{ logo: string; tx: Textos }> = ({ logo, tx }) => {
   const t = useT() - CTA_EM;
   if (t < 0) return null;
   const e = (d: number) => suave(clamp((t - d) / 0.5));
   return (
     <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", padding: "0 80px", textAlign: "center" }}>
       <div style={{ fontFamily: POPPINS, fontWeight: 700, color: CREME, fontSize: 80, lineHeight: 1.1, opacity: e(0.1), transform: `translateY(${(1 - e(0.1)) * 30}px)` }}>
-        Faça uma música com
+        {tx.cta1}
       </div>
       <div style={{ fontFamily: PLAYFAIR, fontWeight: 600, color: OURO, fontSize: 92, lineHeight: 1.12, marginTop: 8, opacity: e(0.5) }}>
-        o nome e a história dela
+        {tx.cta2}
       </div>
       <div style={{ marginTop: 70, padding: "34px 64px", borderRadius: 999, background: OURO, color: "#3b1820", fontFamily: POPPINS, fontWeight: 700, fontSize: 58,
         opacity: e(1.0), transform: `scale(${0.92 + 0.08 * e(1.0)})`, boxShadow: "0 18px 60px rgba(232,196,106,0.3)" }}>
-        Ouça a prévia grátis
+        {tx.botao}
       </div>
-      <div style={{ fontFamily: POPPINS, fontWeight: 600, color: CREME, fontSize: 46, marginTop: 34, opacity: e(1.4) }}>Clique em saiba mais</div>
+      <div style={{ fontFamily: POPPINS, fontWeight: 600, color: CREME, fontSize: 46, marginTop: 34, opacity: e(1.4) }}>{tx.toque}</div>
       <Img src={staticFile(logo)} style={{ width: 480, marginTop: 90, opacity: e(1.6) }} />
     </AbsoluteFill>
   );
 };
 
-export const NomeChamada: React.FC<PropsNome> = ({ nome, audio, logo, linhas }) => {
+export const NomeChamada: React.FC<PropsNome> = ({ nome, audio, logo, linhas, idioma = "pt" }) => {
   const { fps, durationInFrames } = useVideoConfig();
+  const tx = TEXTOS[idioma];
   return (
     <AbsoluteFill style={{ background: VINHO }}>
       <Fundo gospel={false} />
       <Audio src={staticFile(audio)} volume={(f) => interpolate(f, [0, 0.5 * fps, durationInFrames - 2.5 * fps, durationInFrames], [0, 1, 1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })} />
-      <Gancho nome={nome} />
-      <Letra nome={nome} linhas={linhas} audio={audio} />
-      <Chamada logo={logo} />
+      <Gancho nome={nome} tx={tx} />
+      <Letra nome={nome} linhas={linhas} audio={audio} tx={tx} />
+      <Chamada logo={logo} tx={tx} />
     </AbsoluteFill>
   );
 };
