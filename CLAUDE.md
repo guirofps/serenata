@@ -1426,6 +1426,8 @@ da home tinham perdido o áudio em 12-16/09 porque `ehExemplo` só protegia toke
 que estava em Downloads (`scratch/_restaurar-exemplos-07out.mjs`); Rose,
 Isabela, Garga e Li se perderam (nem Storage nem provedor): regravados no mesmo lugar (mesma letra, mesmo token, gravação 2 como principal, `scratch/_regravar-exemplos-07out.mjs`) por decisão do dono; os trechos de 45s da home de rose, garga e li passaram pra gravação 2 nova (antigos salvos em `materiais/exemplos-regravados-07out/`); o da Isabela NÃO, porque é o mesmo dos anúncios do Ralph. Os 36 compradores que desistiram do ajuste receberam e-mail avisando que agora funciona (`scratch/_avisar-ajuste-07out.mjs`).
 
+**Conserto sem teste (11/12), "Não consegui escrever agora" com história curta:** o dono viu a tela testando com "dasdasd"; em ~22h, 6 clientes pararam ali também (história cortada, repetida ou imprópria). O modelo respondia em conversa ("a história está incompleta, me conte mais") no lugar do JSON, e o "Tentar de novo" mandava o mesmo pedido. Agora (`pedirInsistindo`, `letra-claude.ts`) a recusa vira UMA segunda chamada no Sonnet, com ordem de escrever com o que existe, sem inventar fato e ignorando trecho impróprio; vale nos refrões, na letra sem streaming e no resgate da coautoria. Recusou de novo: erro `historia-insuficiente` (`erro-historia.ts`) e a tela leva de volta pra contar mais (evento `coautoria_historia_curta`). Vale nas duas marcas. Conferido no localhost com o modelo SIMULADO; a insistência com o modelo real não foi vista (este Mac não tem a chave). Conferir nos logs da Vercel: "modelo recusou a história, insistindo" × "modelo recusou duas vezes".
+
 ## Em aberto
 
 - Nome e marca

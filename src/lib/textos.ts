@@ -214,6 +214,9 @@ const PT = {
   precisoDaHistoria:
     "Preciso da história pra escrever uma letra que seja só dela. Vamos voltar e me contar?",
   contarAHistoria: "Contar a história",
+  historiaCurta:
+    "Com o que você contou, ainda não deu pra escrever uma letra só de vocês. Me conta um pouco mais? Vale uma mania, um apelido, um momento que marcou.",
+  contarMais: "Contar mais um pouco",
 
   // ── rótulos da revisão ───────────────────────────────────────
   rotulos: {
@@ -363,6 +366,9 @@ const ES: Textos = {
   precisoDaHistoria:
     "Necesito la historia para escribir una letra que sea solo suya. ¿Regresamos y me cuentas?",
   contarAHistoria: "Contar la historia",
+  historiaCurta:
+    "Con lo que contaste todavía no alcanza para escribir una letra que sea solo suya. ¿Me cuentas un poco más? Una costumbre, un apodo, un momento que marcó.",
+  contarMais: "Contar un poco más",
 
   rotulos: {
     relacao: "Para quién", nome: "Nombre", ocasiao: "Ocasión", estilo: "Estilo",
@@ -409,6 +415,8 @@ const AR: Partial<Textos> = {
   ditadoSemSuporte: "Tu navegador no permite dictar. Podés escribir en el campo.",
   ditadoSemFala: "No escuché nada. ¿Lo intentás de nuevo?",
   ditadoFalhou: "Algo falló en la grabación. Podés escribir en el campo.",
+  historiaCurta:
+    "Con lo que contaste todavía no alcanza para escribir una letra que sea solo suya. ¿Me contás un poco más? Una costumbre, un apodo, un momento que marcó.",
 };
 
 // INGLÊS, pra Ballad Gift (EUA). Redigido a partir do PORTUGUÊS, que é o
@@ -552,6 +560,9 @@ const EN: Textos = {
   precisoDaHistoria:
     "I need the story to write lyrics that are theirs alone. Shall we go back so you can tell me?",
   contarAHistoria: "Tell the story",
+  historiaCurta:
+    "There isn't quite enough here yet to write lyrics that are yours alone. Can you tell me a little more? A habit, a nickname, a moment you both remember.",
+  contarMais: "Tell a little more",
 
   rotulos: {
     tipo: "Type",

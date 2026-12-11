@@ -12,8 +12,9 @@ import { garantirPaisDoQuiz } from "@/lib/pais-quiz";
 import { paisDaRequisicao } from "@/lib/pais-requisicao.server";
 import {
   MODEL,
-  MODEL_CURTO,
   chamarClaude,
+  pedirLetraInteira,
+  pedirRefroes,
   extrairJson,
   respostasSanitizadas,
   INSTRUCOES,
@@ -223,17 +224,14 @@ ${INSTRUCOES[locale].refroes}`;
     // frases curtas, e a medição de 26/08 mostrou que o Haiku perde na letra
     // LONGA (menos detalhe concreto, versos mais rasos), não em escolher.
     // Vale 45% do custo da letra e não é o que o Suno canta.
-    const { texto, uso } = await chamarClaude(userMsg, 1500, locale, MODEL_CURTO, pais);
-    const p = extrairJson<{ titulo: string; estilo_suno: string; refroes: string[] }>(texto);
+    // Recusa por história curta insiste uma vez no modelo bom (`pedirRefroes`).
+    const { p, usos } = await pedirRefroes(userMsg, locale, pais);
 
     // Custo atribuído à sessão (musicaId ainda não existe). O modelo passado
     // aqui é o MESMO da chamada acima: se divergir, o painel cobra a etapa no
     // preço do outro modelo e o erro só aparece na fatura.
-    await registrarCustoLetra({
-      quizResponseId: await quizIdParaCusto(data.sessionId),
-      modelo: MODEL_CURTO,
-      uso,
-    });
+    const quizId = await quizIdParaCusto(data.sessionId);
+    for (const u of usos) await registrarCustoLetra({ quizResponseId: quizId, modelo: u.modelo, uso: u.uso });
 
     const refroes = (p.refroes ?? []).map((s) => String(s).trim()).filter(Boolean);
     if (refroes.length < 2) throw new Error("modelo não devolveu dois refrões");
@@ -263,7 +261,7 @@ export const montarLetra = createServerFn({ method: "POST" })
 
 ${INSTRUCOES[locale].montar(data.refrao)}`;
 
-    const { texto, uso, stopReason } = await chamarClaude(userMsg, 4000, locale, MODEL, pais);
+    const { texto, usos, stopReason } = await pedirLetraInteira(userMsg, locale, pais);
     if (stopReason === "max_tokens") throw new Error("Letra truncada pelo limite de tokens");
     const tituloPadrao = locale === "en" ? "Your song" : locale === "es" ? "Tu canción" : "Sua música";
     let p: LetraGerada;
@@ -276,7 +274,8 @@ ${INSTRUCOES[locale].montar(data.refrao)}`;
       p = recuperada;
     }
 
-    await registrarCustoLetra({ quizResponseId: await quizIdParaCusto(data.sessionId), modelo: MODEL, uso });
+    const quizId = await quizIdParaCusto(data.sessionId);
+    for (const u of usos) await registrarCustoLetra({ quizResponseId: quizId, modelo: u.modelo, uso: u.uso });
 
     return {
       titulo: String(p.titulo ?? tituloPadrao),

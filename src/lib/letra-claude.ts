@@ -8,6 +8,7 @@
 import type { Locale } from "./i18n.js";
 import { extrairJsonTolerante } from "./json-tolerante.js";
 import { MODELO_LETRA, MODELO_LETRA_CURTA, type UsoClaude } from "./custos.js";
+import { ERRO_HISTORIA } from "./erro-historia.js";
 import { systemDaLetra, sanitizeNome, buildUserMessage, type LetraGerada } from "./letra-prompt.js";
 
 // As strings vivem em `custos.ts`, coladas na tabela de preço: trocar o modelo
@@ -230,6 +231,71 @@ Write the full lyrics around it (short intro, verses, bridge, outro) using the t
   },
 };
 
+// ── O MODELO QUE RECUSA ESCREVER (11/12) ─────────────────────────
+//
+// Com história curta, cortada ou repetida, o modelo respondia em conversa
+// ("a história está incompleta, me conte mais") no lugar do JSON. A pessoa via
+// "Não consegui escrever agora. Tente de novo.", e o "de novo" mandava o mesmo
+// pedido e recebia a mesma recusa. Em 22h, 6 clientes pararam ali, um deles
+// depois de três toques.
+//
+// Agora o servidor insiste UMA vez, no modelo bom, dizendo pra escrever com o
+// que existe e sem inventar fato. Se ele recusar de novo, o problema é mesmo a
+// história, e o erro sai com este nome pra tela pedir mais detalhe.
+const INSISTIR: Record<Locale, string> = {
+  pt: "IMPORTANTE: ninguém vai ler perguntas suas, e a pessoa não pode completar a história agora. Escreva com o que existe: o nome, a relação, a ocasião e os sentimentos. Ignore trechos cortados, sem sentido ou impróprios e não invente fatos, lugares ou datas. Responda APENAS com o JSON pedido.",
+  es: "IMPORTANTE: nadie va a leer preguntas tuyas, y la persona no puede completar la historia ahora. Escribe con lo que hay: el nombre, la relación, la ocasión y los sentimientos. Ignora los fragmentos cortados, sin sentido o inapropiados y no inventes hechos, lugares ni fechas. Responde SOLO con el JSON pedido.",
+  en: "IMPORTANT: nobody will read questions from you, and the person cannot add to the story now. Write with what is there: the name, the relationship, the occasion and the feelings. Ignore fragments that are cut off, meaningless or inappropriate, and do not invent facts, places or dates. Reply ONLY with the JSON requested.",
+};
+
+/**
+ * Conversa no lugar do JSON. Resposta vazia não conta (é falha do provedor), e
+ * letra em texto puro também não (`recuperarLetra` aproveita).
+ */
+export function modeloRecusou(texto: string): boolean {
+  return Boolean(texto.trim()) && !texto.includes("{") && !/\[(Verse|Chorus)/i.test(texto);
+}
+
+type Uso = { modelo: string; uso: UsoClaude };
+
+async function pedirInsistindo(
+  userMsg: string,
+  maxTokens: number,
+  locale: Locale,
+  modelo: string,
+  pais?: string | null,
+): Promise<{ texto: string; stopReason: string | null; usos: Uso[] }> {
+  const r1 = await chamarClaude(userMsg, maxTokens, locale, modelo, pais);
+  const usos: Uso[] = [{ modelo, uso: r1.uso }];
+  if (!modeloRecusou(r1.texto)) return { texto: r1.texto, stopReason: r1.stopReason, usos };
+
+  console.warn("[coautoria] modelo recusou a história, insistindo:", r1.texto.slice(0, 200));
+  const r2 = await chamarClaude(`${userMsg}\n\n${INSISTIR[locale]}`, 4000, locale, MODEL, pais);
+  usos.push({ modelo: MODEL, uso: r2.uso });
+  if (modeloRecusou(r2.texto)) {
+    console.error("[coautoria] modelo recusou duas vezes:", r2.texto.slice(0, 300));
+    throw new Error(ERRO_HISTORIA);
+  }
+  return { texto: r2.texto, stopReason: r2.stopReason, usos };
+}
+
+export type RefroesCrus = { titulo?: string; estilo_suno?: string; refroes?: string[] };
+
+/** Etapa 1. O modelo barato escolhe; só a insistência vai pro bom. */
+export async function pedirRefroes(
+  userMsg: string,
+  locale: Locale,
+  pais?: string | null,
+): Promise<{ p: RefroesCrus; usos: Uso[] }> {
+  const { texto, usos } = await pedirInsistindo(userMsg, 1500, locale, MODEL_CURTO, pais);
+  return { p: extrairJson<RefroesCrus>(texto), usos };
+}
+
+/** Etapa 2, sem streaming. Quem chama confere o corte e lê o JSON. */
+export function pedirLetraInteira(userMsg: string, locale: Locale, pais?: string | null) {
+  return pedirInsistindo(userMsg, 4000, locale, MODEL, pais);
+}
+
 // ── A LETRA DE DENTRO DE UM JSON PELA METADE ─────────────────────
 //
 // O modelo devolve `{"titulo": "...", "letra": "...", ...}`. Em streaming,
@@ -334,12 +400,12 @@ export async function escreverLetraSozinha(
   locale: Locale,
 ): Promise<LetraSozinha> {
   const base = buildUserMessage(respostasSanitizadas(respostas, locale), locale);
-  const r1 = await chamarClaude(`${base}\n\n${INSTRUCOES[locale].refroes}`, 1500, locale, MODEL_CURTO);
-  const p1 = extrairJson<{ titulo?: string; estilo_suno?: string; refroes?: string[] }>(r1.texto);
+  const r1 = await pedirRefroes(`${base}\n\n${INSTRUCOES[locale].refroes}`, locale);
+  const p1 = r1.p;
   const refrao = (p1.refroes ?? []).map((s) => String(s).trim()).find(Boolean);
   if (!refrao) throw new Error("modelo não devolveu refrão");
 
-  const r2 = await chamarClaude(`${base}\n\n${INSTRUCOES[locale].montar(refrao)}`, 4000, locale, MODEL);
+  const r2 = await pedirLetraInteira(`${base}\n\n${INSTRUCOES[locale].montar(refrao)}`, locale);
   if (r2.stopReason === "max_tokens") throw new Error("Letra truncada pelo limite de tokens");
   const tituloPadrao = locale === "en" ? "Your song" : locale === "es" ? "Tu canción" : "Sua música";
   // JSON torto com a letra inteira: recupera campo a campo, como a tela faz.
@@ -358,9 +424,6 @@ export async function escreverLetraSozinha(
     letra,
     estilo_suno: String(p2.estilo_suno ?? p1.estilo_suno ?? ""),
     verso_destaque: String(p2.verso_destaque ?? ""),
-    usos: [
-      { modelo: MODEL_CURTO, uso: r1.uso },
-      { modelo: MODEL, uso: r2.uso },
-    ],
+    usos: [...r1.usos, ...r2.usos],
   };
 }

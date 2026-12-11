@@ -25,6 +25,7 @@ import { APartirDe } from "@/components/quiz/PrecoDaOferta";
 import { t } from "@/lib/textos";
 import { ehArgentina } from "@/lib/mercado-es";
 import { varianteDe, FORA } from "@/lib/experimentos";
+import { faltouHistoria } from "@/lib/erro-historia";
 import { chaveDosRefroes, pegarRefroesAdiantados } from "@/lib/letra-na-revisao";
 
 // A REVELAÇÃO — agora é COAUTORIA, não letra pronta.
@@ -46,6 +47,8 @@ type Fase =
   | { t: "editando"; letra: LetraGerada }
   | { t: "revelando"; letra: LetraGerada }
   | { t: "erro"; msg: string; tentar: () => void }
+  /** O modelo recusou a história duas vezes: curta, cortada ou sem sentido. */
+  | { t: "historia-curta" }
   | { t: "sem-dados" };
 
 // Com SSR a store persistida começa VAZIA e só hidrata depois do mount. Sem
@@ -152,8 +155,20 @@ export function RevealStep({ locale = "pt" }: { locale?: Locale }) {
       await finalizar(letra.letra, letra);
     } catch (err) {
       console.error("[fluxo-direto] falhou:", err);
+      if (pedirMaisHistoria(err)) return;
       setFase({ t: "erro", msg: T.naoConsegui, tentar: () => caminhoDireto() });
     }
+  }
+
+  /**
+   * "Tente de novo" não resolve história curta: o mesmo pedido volta com a
+   * mesma recusa. Aqui a saída é contar mais (11/12).
+   */
+  function pedirMaisHistoria(err: unknown): boolean {
+    if (!faltouHistoria(err)) return false;
+    trackEvent("coautoria_historia_curta", {});
+    setFase({ t: "historia-curta" });
+    return true;
   }
 
   async function carregarRefroes(regen = false) {
@@ -178,6 +193,7 @@ export function RevealStep({ locale = "pt" }: { locale?: Locale }) {
       // ela trocava os dois refrões pela tela de erro, e quem já tinha um
       // bom ficava sem nenhum. Os refrões de antes continuam escolhíveis.
       if (regen) return;
+      if (pedirMaisHistoria(err)) return;
       setFase({ t: "erro", msg: T.naoConsegui, tentar: () => carregarRefroes() });
     } finally {
       setRegerando(false);
@@ -225,6 +241,7 @@ export function RevealStep({ locale = "pt" }: { locale?: Locale }) {
         setFase({ t: "editando", letra });
       } catch (err2) {
         console.error("[coautoria] montar letra falhou:", err2);
+        if (pedirMaisHistoria(err2)) return;
         setFase({ t: "erro", msg: T.naoMontei, tentar: () => escolherRefrao(refrao) });
       }
     }
@@ -471,6 +488,19 @@ export function RevealStep({ locale = "pt" }: { locale?: Locale }) {
       <div className="flex flex-col items-center gap-4 py-16 text-center">
         <p className="text-muted-foreground">{fase.msg}</p>
         <Button onClick={fase.tentar}>{T.tentarDeNovo}</Button>
+      </div>
+    );
+  }
+
+  if (fase.t === "historia-curta") {
+    // O louvor tem o passo da história dele (`quiz-flow-gospel.ts`).
+    const passo = respostas.tipo === "louvor" ? "historia1_louvor" : "historia1";
+    return (
+      <div className="flex flex-col items-center gap-5 py-16 text-center">
+        <p className="max-w-sm text-lg text-muted-foreground">{T.historiaCurta}</p>
+        <Button onClick={() => window.location.assign(`${caminho("/criar", locale)}?step=${passo}`)}>
+          {T.contarMais}
+        </Button>
       </div>
     );
   }
