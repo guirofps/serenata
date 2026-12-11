@@ -21,9 +21,9 @@ describe("resumoTv", () => {
     { id: "c", attribution: { gclid: "x" } },
   ];
 
-  it("conta visitas por sessão distinta, e letras e vendas só dos leads da TV", () => {
+  it("passa as visitas contadas, e letras e vendas só dos leads da TV", () => {
     const r = resumoTv({
-      sessoesVisita: ["s1", "s1", "s2", "s3"],
+      visitas: 3,
       leads,
       comMusica: new Set(["a", "c"]),
       vendas: [
@@ -36,14 +36,14 @@ describe("resumoTv", () => {
   });
 
   it("leitura de visitas que falhou vira null, não zero", () => {
-    const r = resumoTv({ sessoesVisita: null, leads, comMusica: new Set(), vendas: [] });
+    const r = resumoTv({ visitas: null, leads, comMusica: new Set(), vendas: [] });
     expect(r.visitas).toBeNull();
     expect(r.conversaoPct).toBeNull();
     expect(r.leads).toBe(2);
   });
 
   it("sem visita, a conversão não divide por zero", () => {
-    const r = resumoTv({ sessoesVisita: [], leads: [], comMusica: new Set(), vendas: [] });
+    const r = resumoTv({ visitas: 0, leads: [], comMusica: new Set(), vendas: [] });
     expect(r).toMatchObject({ visitas: 0, conversaoPct: null, vendas: 0 });
   });
 });

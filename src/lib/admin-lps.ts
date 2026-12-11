@@ -30,8 +30,8 @@ export type ResumoLp = {
 };
 
 export function resumoLps(entrada: {
-  visitas: { session_id: string; path: string | null }[] | null;
-  cliques: { session_id: string; event_name: string }[] | null;
+  /** Por id da landing (`painel-cartoes.ts`). `null` = a leitura falhou. */
+  contagens: Record<string, { visitas: number; cliques: number }> | null;
   leads: { id: string; attribution: unknown }[];
   comMusica: Set<string | null>;
   /** Vendas já filtradas por `ehVenda`, com a receita já em real. */
@@ -49,12 +49,8 @@ export function resumoLps(entrada: {
         receitaBrl += v.receitaBrl;
       }
     }
-    const visitas = entrada.visitas
-      ? new Set(entrada.visitas.filter((v) => v.path === lp.caminho).map((v) => v.session_id)).size
-      : null;
-    const cliques = entrada.cliques
-      ? new Set(entrada.cliques.filter((c) => c.event_name === lp.eventoCta).map((c) => c.session_id)).size
-      : null;
+    const visitas = entrada.contagens ? (entrada.contagens[lp.id]?.visitas ?? 0) : null;
+    const cliques = entrada.contagens ? (entrada.contagens[lp.id]?.cliques ?? 0) : null;
     return {
       id: lp.id,
       nome: lp.nome,

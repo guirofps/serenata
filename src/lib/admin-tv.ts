@@ -28,8 +28,8 @@ export function ehDaTv(attribution: unknown): boolean {
 }
 
 export function resumoTv(entrada: {
-  /** `session_id` dos `page_view` da TV na janela (pode repetir). `null` = falhou. */
-  sessoesVisita: string[] | null;
+  /** Sessões com `page_view` da TV na janela (`painel-cartoes.ts`). `null` = falhou. */
+  visitas: number | null;
   leads: { id: string; attribution: unknown }[];
   comMusica: Set<string | null>;
   /** Vendas já filtradas por `ehVenda`, com a receita já em real. */
@@ -46,7 +46,7 @@ export function resumoTv(entrada: {
       receitaBrl += v.receitaBrl;
     }
   }
-  const visitas = entrada.sessoesVisita ? new Set(entrada.sessoesVisita).size : null;
+  const { visitas } = entrada;
   return {
     visitas,
     leads: daTv.size,

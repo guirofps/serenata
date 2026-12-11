@@ -18,7 +18,7 @@
 // Não atrapalha o primeiro toque: `captureFirstTouchAttribution` junta as UTMs
 // por cima de um toco que não tenha clique nem UTM, e o `lp` sobrevive.
 
-import { chaveDaMarca } from "@/lib/marca-identidade";
+import { chaveDaMarca } from "./marca-identidade.js";
 
 // AS DA BALLAD (14/11): as irmãs em espanhol e em inglês (`lp-ballad.ts`).
 // `marca` separa os painéis: cada site lista e lê só as landings dele

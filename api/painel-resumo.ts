@@ -14,12 +14,14 @@ import { filtroCursor, lerJanela } from "../src/lib/ler-janela.js";
 import {
   diaBr,
   diasAFazer,
+  limitesDoDia,
   type EventosResumo,
   type LeadSessao,
   type LinhaResumoDia,
   type PedidoVenda,
 } from "../src/lib/painel-resumo.js";
 import { fecharDias } from "../src/lib/painel-fechar.js";
+import { CARTOES_DESDE, lerCartoes } from "../src/lib/painel-cartoes.js";
 
 /** Depois disso não começa dia novo; a função tem 300s. */
 const PRAZO_MS = 200_000;
@@ -114,7 +116,16 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
             p_sessoes_venda: sessoesVenda,
           });
           if (error) throw new Error(error.message);
-          return data as EventosResumo;
+          const resumo = data as EventosResumo;
+          if (filtro !== "todos" || diaBr(f.inicio.getTime()) < CARTOES_DESDE) return resumo;
+          // Sem os cartões o dia é gravado do mesmo jeito, e o passo de baixo
+          // tenta de novo na próxima hora: o funil não pode depender deles.
+          try {
+            return { ...resumo, cartoes: await lerCartoes(sb, f) };
+          } catch (e) {
+            console.error("[painel-resumo] cartoes do dia nao contados:", e);
+            return resumo;
+          }
         },
         gravar: async (dia, filtro, resumo) => {
           const { error } = await sb
@@ -130,9 +141,38 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       PRAZO_MS,
     );
 
+    // Dia fechado que ainda não tem os cartões: completa a linha, do mais novo
+    // ao mais antigo. Na primeira volta é o histórico inteiro desde 10/11.
+    const { data: semCartoes, error: erroCartoes } = await sb
+      .from("painel_eventos_dia")
+      .select("dia, resumo")
+      .eq("filtro", "todos")
+      .gte("dia", CARTOES_DESDE)
+      .is("resumo->cartoes", null)
+      .order("dia", { ascending: false })
+      .limit(60);
+    if (erroCartoes) console.error("[painel-resumo] dias sem cartoes nao lidos:", erroCartoes.message);
+    let cartoesFeitos = 0;
+    for (const l of semCartoes ?? []) {
+      if (Date.now() - agora > PRAZO_MS) break;
+      try {
+        const cartoes = await lerCartoes(sb, limitesDoDia(String(l.dia)));
+        // Sem mexer no `atualizado_em`: ele decide quando o FUNIL do dia é refeito.
+        const { error } = await sb
+          .from("painel_eventos_dia")
+          .update({ resumo: { ...(l.resumo as EventosResumo), cartoes } })
+          .eq("dia", l.dia)
+          .eq("filtro", "todos");
+        if (error) throw new Error(error.message);
+        cartoesFeitos++;
+      } catch (e) {
+        console.error(`[painel-resumo] cartoes de ${l.dia} falharam:`, e);
+      }
+    }
+
     for (const f of relatorio.falhas) console.error(`[painel-resumo] ${f.dia} falhou: ${f.erro}`);
     console.log(
-      `[painel-resumo] feitos ${relatorio.feitos.length} · falhas ${relatorio.falhas.length} · pendentes ${relatorio.pendentes.length}`,
+      `[painel-resumo] feitos ${relatorio.feitos.length} · falhas ${relatorio.falhas.length} · pendentes ${relatorio.pendentes.length} · cartoes ${cartoesFeitos}/${(semCartoes ?? []).length}`,
     );
     return responder(res, 200, {
       feitos: relatorio.feitos.length,

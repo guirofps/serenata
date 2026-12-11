@@ -55,20 +55,9 @@ describe("resumoLps", () => {
     { id: "d", attribution: { gclid: "x" } },
   ];
 
-  it("uma linha por landing: visitas e cliques por sessão distinta, letras e vendas pelo carimbo do lead", () => {
+  it("uma linha por landing: visitas e cliques contados, letras e vendas pelo carimbo do lead", () => {
     const r = resumoLps({
-      visitas: [
-        { session_id: "s1", path: "/presente" },
-        { session_id: "s1", path: "/presente" },
-        { session_id: "s2", path: "/presente" },
-        { session_id: "s3", path: "/tendencia" },
-        { session_id: "s9", path: "/criar" },
-      ],
-      cliques: [
-        { session_id: "s1", event_name: "lp_presente_cta" },
-        { session_id: "s1", event_name: "lp_presente_cta" },
-        { session_id: "s3", event_name: "materia_cta" },
-      ],
+      contagens: { presente: { visitas: 2, cliques: 1 }, tendencia: { visitas: 1, cliques: 1 } },
       leads,
       comMusica: new Set(["a", "c", "d"]),
       vendas: [
@@ -86,7 +75,7 @@ describe("resumoLps", () => {
   });
 
   it("leitura que falhou vira null, não zero, e o resto segue", () => {
-    const r = resumoLps({ visitas: null, cliques: null, leads, comMusica: new Set(), vendas: [] });
+    const r = resumoLps({ contagens: null, leads, comMusica: new Set(), vendas: [] });
     expect(r[0]).toMatchObject({ visitas: null, cliques: null, cliquePct: null, conversaoPct: null, leads: 2 });
   });
 });

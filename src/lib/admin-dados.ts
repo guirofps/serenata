@@ -8,7 +8,7 @@ import { filtroCursor, lerJanela } from "@/lib/ler-janela";
 import { porTemaDe, type LinhaTema } from "@/lib/admin-tema";
 import { resumoTv, type ResumoTv } from "@/lib/admin-tv";
 import { resumoLps, type ResumoLp } from "@/lib/admin-lps";
-import { lpsDaMarca } from "@/lib/lp-origem";
+import { lerCartoesDaJanela } from "@/lib/painel-cartoes";
 import { resumoPaises, somarGastoPorPais, type GastoPorPais, type ResumoPais } from "@/lib/admin-paises";
 import { ehBallad } from "@/lib/marca-identidade";
 import { cortarDiaDoGasto, cpaDoCanal, diasDaJanela, gastoAteOMinuto, somarGasto, type CorteDoGasto } from "@/lib/gasto-midia";
@@ -805,6 +805,12 @@ async function montarPainel(
   // portanto, o tempo de parede do painel inteiro. Agora é `carregarEmails`,
   // e a tela só pede quando a aba E-mail está aberta: quem olha faturamento
   // não paga mais por uma taxa de abertura que não pediu.
+  // Corre junto das leituras: não depende de nenhuma. Nunca lança.
+  const lendoCartoes = lerCartoesDaJanela(db, { inicio, fim }, data.vivo).catch((err) => {
+    console.error("[admin] visitas da TV e das landings nao lidas:", err);
+    return null;
+  });
+
   const [leadsCru, musicas, custos, pedidos] = await Promise.all([
     // ── SÓ OS QUATRO CAMPOS QUE O PAINEL LÊ ────────────────────
     //
@@ -1374,85 +1380,20 @@ async function montarPainel(
 
   // ── O VÍDEO DA TV (10/11) ────────────────────────────────────
   //
-  // As VISITAS saem de `page_view` com primeiro toque `utm_source=tv`. Não é
-  // o `funnel_events` inteiro vindo pro Node (o que derrubou o painel em
-  // 17/08): o filtro roda no banco, fatia por fatia no índice
-  // `(event_name, created_at)`, e só voltam as linhas da TV. Falhou, o card
-  // mostra "—" nas visitas e o resto do painel segue.
-  let sessoesTv: string[] | null = null;
-  try {
-    const linhas = await lerJanela<{ id: string; created_at: string; session_id: string }>(
-      ({ desde: d, ate: a, cursor, limite }) => {
-        const base = db
-          .from("funnel_events")
-          .select("id, created_at, session_id")
-          .eq("event_name", "page_view")
-          .eq("event_data->attribution->>utm_source", "tv")
-          .gte("created_at", d)
-          .lt("created_at", a);
-        const comCursor = cursor ? base.or(filtroCursor(cursor)) : base;
-        return comCursor.order("created_at").order("id").limit(limite) as never;
-      },
-      inicio,
-      fim,
-    );
-    sessoesTv = linhas.map((l) => l.session_id);
-  } catch (err) {
-    console.error("[admin] visitas da TV nao lidas:", err);
-  }
+  // Visitas da TV e das landings: `painel-cartoes.ts` (dias fechados do resumo
+  // diário, hoje ao vivo). Disparadas lá em cima, junto das leituras. Falhou,
+  // os cartões mostram "—" e o resto do painel segue.
+  const cartoes = await lendoCartoes;
   const tv = resumoTv({
-    sessoesVisita: sessoesTv,
+    visitas: cartoes?.tv ?? null,
     leads,
     comMusica,
     vendas: pagos.map((p) => ({ quiz_response_id: p.quiz_response_id, receitaBrl: valorEmBrl(p) })),
   });
 
   // ── AS LANDINGS DE ANÚNCIO (11/11) ───────────────────────────
-  //
-  // Visitas (`page_view` com o `path` da landing) e cliques no botão (o evento
-  // de cada página), filtrados NO BANCO, fatia por fatia, como as visitas da
-  // TV. Falhou uma leitura, o cartão dela mostra "—" e o resto segue.
   const vendasPorQuiz = pagos.map((p) => ({ quiz_response_id: p.quiz_response_id, receitaBrl: valorEmBrl(p) }));
-  let visitasLp: { session_id: string; path: string | null }[] | null = null;
-  try {
-    visitasLp = await lerJanela<{ id: string; created_at: string; session_id: string; path: string | null }>(
-      ({ desde: d, ate: a, cursor, limite }) => {
-        const base = db
-          .from("funnel_events")
-          .select("id, created_at, session_id, path:event_data->>path")
-          .eq("event_name", "page_view")
-          .in("event_data->>path", lpsDaMarca().map((l) => l.caminho))
-          .gte("created_at", d)
-          .lt("created_at", a);
-        const comCursor = cursor ? base.or(filtroCursor(cursor)) : base;
-        return comCursor.order("created_at").order("id").limit(limite) as never;
-      },
-      inicio,
-      fim,
-    );
-  } catch (err) {
-    console.error("[admin] visitas das landings nao lidas:", err);
-  }
-  let cliquesLp: { session_id: string; event_name: string }[] | null = null;
-  try {
-    cliquesLp = await lerJanela<{ id: string; created_at: string; session_id: string; event_name: string }>(
-      ({ desde: d, ate: a, cursor, limite }) => {
-        const base = db
-          .from("funnel_events")
-          .select("id, created_at, session_id, event_name")
-          .in("event_name", lpsDaMarca().map((l) => l.eventoCta))
-          .gte("created_at", d)
-          .lt("created_at", a);
-        const comCursor = cursor ? base.or(filtroCursor(cursor)) : base;
-        return comCursor.order("created_at").order("id").limit(limite) as never;
-      },
-      inicio,
-      fim,
-    );
-  } catch (err) {
-    console.error("[admin] cliques das landings nao lidos:", err);
-  }
-  const lps = resumoLps({ visitas: visitasLp, cliques: cliquesLp, leads, comMusica, vendas: vendasPorQuiz });
+  const lps = resumoLps({ contagens: cartoes?.lps ?? null, leads, comMusica, vendas: vendasPorQuiz });
 
   // ── POR PAÍS (só a Ballad, 13/11) ────────────────────────────
   //

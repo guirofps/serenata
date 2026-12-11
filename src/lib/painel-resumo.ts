@@ -34,6 +34,11 @@ export type EventosResumo = {
     letras: number;
     vendas: number;
   }>;
+  /**
+   * Visitas da TV e das landings (`painel-cartoes.ts`), só na linha "todos".
+   * Ausente = o cron ainda não contou este dia.
+   */
+  cartoes?: { tv: number; lps: Record<string, { visitas: number; cliques: number }> };
 };
 
 export type Faixa = { inicio: Date; fim: Date };
