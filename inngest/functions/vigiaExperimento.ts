@@ -57,7 +57,7 @@ const Z_CORTE = -2.5; // o braço testado convertendo pior que o controle
 //    conta as sessões de todo país. Fora do país do teste o braço não muda
 //    nada, então a diferença é acaso. Teste de preço de país novo
 //    (`Mercado.teste`) entra aqui também.
-const POS_COMPRA = new Set(["preco_co", "preco_mx", "outra_musica_24h", "video_fotos_ja", "obrigado_direto", "folha_pix", "pix_reabre", "aviso_recusa", "oxxo_mx", "spei_destaque", "documento_depois", "local_primeiro", "pix_volte", "cartao_dlocal", "sotaque_latam", "curp_depois"]);
+const POS_COMPRA = new Set(["preco_co", "preco_mx", "outra_musica_24h", "video_fotos_ja", "obrigado_direto", "folha_pix", "pix_reabre", "aviso_recusa", "oxxo_mx", "spei_destaque", "documento_depois", "local_primeiro", "pix_volte", "cartao_dlocal", "sotaque_latam", "curp_depois", "roleta_checkout"]);
 
 type Ev = { session_id: string; event_name: string; event_data: Record<string, unknown> | null };
 

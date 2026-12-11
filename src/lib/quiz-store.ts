@@ -1,4 +1,5 @@
-﻿import { create } from "zustand";
+﻿import { ROLETA10 } from "@/lib/cupom";
+import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
 // Store das respostas do quiz, persistida em localStorage. Sobrevive a reload
@@ -121,7 +122,15 @@ export const useQuizStore = create<QuizState>()(
       setWhatsapp: (whatsapp) => set({ whatsapp }),
       setCupom: (cupom) => set({ cupom }),
       setLetraFinal: (letraFinal) => set({ letraFinal }),
-      reset: () => set({ respostas: {}, email: null, whatsapp: null, letraFinal: null }),
+      // O cupom de e-mail sobrevive (ver o campo); o da roleta é só desta música.
+      reset: () =>
+        set((s) => ({
+          respostas: {},
+          email: null,
+          whatsapp: null,
+          letraFinal: null,
+          cupom: s.cupom === ROLETA10 ? null : s.cupom,
+        })),
     }),
     { name: "mp_quiz" },
   ),

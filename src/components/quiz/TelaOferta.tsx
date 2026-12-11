@@ -22,7 +22,9 @@ import {
   variantesComPlano,
 } from "@/lib/preco";
 import { PrecoCurto, PrecoDaOferta } from "@/components/quiz/PrecoDaOferta";
-import { descontoNaTela } from "@/lib/cupom";
+import { ROLETA10, descontoNaTela } from "@/lib/cupom";
+import { EXP_ROLETA, guardarRoleta, podeVerRoleta, roletaGuardada, roletaLigada } from "@/lib/roleta";
+import { RoletaDesconto } from "@/components/quiz/RoletaDesconto";
 import { paisDaTela, valorDoCheckout } from "@/lib/valor-conversao";
 import { bracoLocalDaTela } from "@/lib/preco-local-tela";
 import { ehArgentina, paisAtual } from "@/lib/mercado-es";
@@ -619,6 +621,7 @@ export function TelaOferta({ aoVoltar, locale = "pt" }: { aoVoltar: () => void; 
   /** Fechou a folha: no B, o PIX guardado não volta mais. */
   function esquecerFolhaPix() {
     setPixReaberto(null);
+    setRoletaAberta(false);
     if (reabre()) esquecerPixAberto();
   }
   useEffect(() => {
@@ -692,6 +695,13 @@ export function TelaOferta({ aoVoltar, locale = "pt" }: { aoVoltar: () => void; 
   // desconhecido ou vencido não muda nada na tela, nem no servidor.
   const baseDaPessoaC = Math.round((Number(meuPlanoCobravel(locale).valor) || 0) * 100);
   const descontado = descontoNaTela(cupom, locale, baseDaPessoaC);
+  // ── TESTE `roleta_checkout` (`roleta.ts`) ────────────────────────
+  //
+  // O que a roleta libera, pela MESMA conta da cobrança. `null` (cupom vencido,
+  // preço no piso) = não há desconto pra prometer, então não há roleta.
+  const ganhoDaRoleta = descontoNaTela(ROLETA10, locale, baseDaPessoaC);
+  const [roletaAberta, setRoletaAberta] = useState(false);
+  const setCupom = useQuizStore((s) => s.setCupom);
 
   // O degrau novo do funil: sem este evento, "viu a oferta" e "foi pro
   // checkout" ficariam colados e a tela não serviria de medida.
@@ -1132,6 +1142,24 @@ export function TelaOferta({ aoVoltar, locale = "pt" }: { aoVoltar: () => void; 
       // Visto ao vivo às 19:04, na primeira hora: três cliques em comprar e
       // um `abriu` só.
       trackEvent("pix_transparente_abriu", { valor: valorCheckout });
+      // TESTE `roleta_checkout`: o exposto sai nos dois braços, uma vez por
+      // sessão; a roleta abre por cima da folha só no B.
+      if (
+        ganhoDaRoleta &&
+        !ehBallad() &&
+        podeVerRoleta({
+          temCupom: Boolean(descontado),
+          temConvite: comConvite,
+          temCredito: false, // quem tem crédito saiu lá em cima, no `resgatar`
+          pixAberto: Boolean(pixReaberto),
+        })
+      ) {
+        const braco = varianteDe(EXP_ROLETA);
+        void trackEventOnce("roleta_exposto", "v1", { braco, valor: valorCheckout });
+        if (roletaLigada(braco, locale, ehBallad()) && !roletaGuardada(getOrCreateSessionId()).fechou) {
+          setRoletaAberta(true);
+        }
+      }
       if (descontado && descontado.porCentavos) {
         // COM CUPOM, A FOLHA JÁ ABRE NO PREÇO COM DESCONTO. Antes ela mostrava
         // o preço do braço até o QR chegar com o valor do servidor.
@@ -1243,6 +1271,32 @@ export function TelaOferta({ aoVoltar, locale = "pt" }: { aoVoltar: () => void; 
             />
           </div>
         </div>
+      )}
+
+      {pagandoComPix && roletaAberta && ganhoDaRoleta && (
+        <RoletaDesconto
+          girosIniciais={roletaGuardada(getOrCreateSessionId()).giros}
+          precoCheio={ganhoDaRoleta.de}
+          precoComDesconto={ganhoDaRoleta.por}
+          aoGirar={(giros) => guardarRoleta(getOrCreateSessionId(), { giros, fechou: false })}
+          aoAplicar={() => {
+            trackEvent("roleta_aplicou", { valor: (ganhoDaRoleta.porCentavos ?? 0) / 100 });
+            // O cupom entra na store como o de um e-mail: a oferta, a folha, o
+            // PIX e o cartão já sabem ler, e quem decide o valor é o servidor.
+            setCupom(ROLETA10);
+            setPagandoComPix({
+              texto: ganhoDaRoleta.por,
+              ancora: ganhoDaRoleta.de,
+              valor: (ganhoDaRoleta.porCentavos ?? baseDaPessoaC) / 100,
+            });
+            setRoletaAberta(false);
+          }}
+          aoDispensar={(giros) => {
+            trackEvent("roleta_fechou", { giros });
+            guardarRoleta(getOrCreateSessionId(), { giros, fechou: true });
+            setRoletaAberta(false);
+          }}
+        />
       )}
 
       {pagandoComStripe && (

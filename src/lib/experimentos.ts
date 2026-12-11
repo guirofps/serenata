@@ -478,6 +478,15 @@ export const EXPERIMENTOS: Experimento[] = [
     ativo: false,
     nota: "SERENATA, 11/11. Manchete da matéria /tendencia (anúncio em formato de notícia). A = 'Brasileiros estão trocando flores e perfume por músicas feitas com a história do casal'. B = 'O presente que já fez mais de 6.600 famílias chorarem não se compra em loja'. C = 'Quase metade é para a esposa: o presente que virou febre entre maridos brasileiros'. O resto da matéria é igual. Ler RECEITA POR SESSÃO por braço, SÓ entre sessões com page_view em /tendencia; saúde: materia_cta por sessão.",
   },
+  {
+    // SÓ SERENATA, roleta de desconto na folha do pagamento. Ver `roleta.ts`.
+    id: "roleta_checkout",
+    variantes: ["A", "B"],
+    peso: [1, 1],
+    // NUNCA `true` aqui: quem liga é a linha da tabela `experimentos`.
+    ativo: false,
+    nota: "SERENATA, 11/12. Roleta ao abrir a folha do pagamento. A = a folha de sempre. B = roleta de 4 giros por cima da folha (3%, 5%, 7%, 10%, iguais pra todo mundo); no 4º a pessoa aplica o cupom ROLETA10, 10% a menos só na música (R$ 38 -> R$ 34,20), cobrado pelo servidor. Fora do teste: quem já tem cupom, convite ou crédito. Ler por RECEITA POR SESSÃO EXPOSTA (roleta_exposto, nos dois braços -> pedido pago do quiz), não por conversão: o B precisa converter 11% a mais só pra empatar. Diagnóstico: roleta_girou (giro), roleta_aplicou, roleta_fechou (giros). Pós-clique: no POS_COMPRA do vigiaExperimento.",
+  },
 ];
 
 /**

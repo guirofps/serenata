@@ -534,7 +534,7 @@ type Pedido = {
   created_at: string;
   /** Só em liberação manual: se entrou grana mesmo. null na venda do gateway. */
   dinheiro_entrou?: boolean | null;
-  /** O cupom que baixou o preço (desde 07/10). Todo cupom vem de e-mail. */
+  /** O cupom que baixou o preço (desde 07/10). Todo cupom vem de e-mail, menos o ROLETA10. */
   cupom?: string | null;
   /** 'email' quando a pessoa voltou por link de e-mail (`toque-email.ts`, desde 08/10). */
   veio_de?: string | null;

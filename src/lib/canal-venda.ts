@@ -11,12 +11,17 @@
 // da campanha). `pedidos.cupom` só existe desde 07/10; o SRN27 de antes disso
 // segue no canal de origem.
 //
+// A EXCEÇÃO é o ROLETA10 (11/12), que a pessoa ganha na folha do pagamento
+// (`roleta.ts`): contado como e-mail, o braço B do teste tiraria vendas do
+// Google no painel e estragaria o CPA das campanhas.
+//
 // Pelo mesmo motivo vence o `pedidos.veio_de = 'email'` (desde 08/10): todo
 // link de e-mail leva `utm_source=email` (`utm-email.ts`), e quem chega por
 // ele e compra em até 3 dias tem o pedido marcado (`toque-email.ts`).
 
 import { canalPrimeiroToque, type Atribuicao } from "./resumo-diario";
 import { canalDoUltimoClique } from "./clique-recente";
+import { ROLETA10 } from "./cupom";
 
 export type CanalVenda = "google" | "tiktok" | "email" | "influencer" | "organico";
 
@@ -41,7 +46,8 @@ export function canalDaVenda(
   cupom: string | null | undefined,
   veioDe: string | null | undefined = null,
 ): CanalVenda {
-  if (veioDe === "email" || String(cupom ?? "").trim()) return "email";
+  const codigo = String(cupom ?? "").trim().toUpperCase();
+  if (veioDe === "email" || (codigo && codigo !== ROLETA10)) return "email";
   const canal = canalPrimeiroToque(atribuicao);
   if (canal === "Google") return "google";
   if (canal === "TikTok") return "tiktok";

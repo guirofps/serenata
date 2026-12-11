@@ -67,6 +67,8 @@ type CupomPercentual = {
   texto: string;
   /** Quanto SAI do preço, em % (50 = metade). */
   porcento: number;
+  /** Em quais compras vale. Sem isto, em todas. */
+  alvos?: readonly Alvo[];
   valeAte: string;
 };
 type DefCupom = CupomPrecoFinal | CupomFixo | CupomPercentual;
@@ -92,6 +94,13 @@ export const METADE = "METADE";
  */
 export const METADE_VALE_ATE = "2026-11-26";
 
+// A ROLETA DO PAGAMENTO (teste `roleta_checkout`, 11/12, `roleta.ts`): 10% só na
+// música. É o ÚNICO cupom que nasce no site e não num e-mail: por isso o
+// `canal-venda.ts` não o conta pro e-mail, e o `reset()` do quiz o esquece (o
+// desconto é desta música, não da próxima). Encerrado o teste, deixar valer por
+// mais alguns dias: quem gerou o PIX com ele ainda volta pelo e-mail.
+export const ROLETA10 = "ROLETA10";
+
 /** Nenhum produto sai abaixo disto com cupom fixo ou percentual. */
 export const PISO_CENTAVOS = 500;
 
@@ -103,6 +112,7 @@ const CUPONS: DefCupom[] = [
   // Desconto de 30% dado a um cliente pelo suporte (dono, 31/10): R$ 38 → R$ 26,60.
   // É "fixo" de propósito: `cupomAtivo` só olha `preco_final` e mostraria este a todo mundo.
   { tipo: "percentual", codigo: METADE, locale: "pt", texto: "50%", porcento: 50, valeAte: METADE_VALE_ATE },
+  { tipo: "percentual", codigo: ROLETA10, locale: "pt", texto: "10%", porcento: 10, alvos: ["musica"], valeAte: "2027-06-30" },
   { tipo: "fixo", codigo: "APOIO30", locale: "pt", texto: "R$ 11,40", centavos: 1140, valeAte: "2026-11-30" },
 ];
 
@@ -217,6 +227,7 @@ export function centavosComCupom(
     const por = centavosDoTexto(c.por);
     return por > 0 ? Math.min(baseCentavos, por) : baseCentavos;
   }
+  if (c.tipo === "percentual" && c.alvos && !c.alvos.includes(alvo)) return baseCentavos;
   if (baseCentavos <= PISO_CENTAVOS) return baseCentavos;
   // Percentual: o que SOBRA arredonda pra cima (nunca cobra fração de centavo a menos).
   const com = c.tipo === "percentual" ? Math.ceil((baseCentavos * (100 - c.porcento)) / 100) : baseCentavos - c.centavos;
