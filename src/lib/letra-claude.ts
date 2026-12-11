@@ -21,6 +21,15 @@ import { systemDaLetra, sanitizeNome, buildUserMessage, type LetraGerada } from 
 export const MODEL = MODELO_LETRA;
 export const MODEL_CURTO = MODELO_LETRA_CURTA;
 
+// TETO DA LETRA INTEIRA (11/12/2026). O Sonnet 5 pensa por padrão, e o
+// pensamento conta no `max_tokens`. Medido: ~400-600 tokens de pensamento pra
+// ~600 de letra. Com 4000 quase sempre sobrava, mas de vez em quando o
+// pensamento se estendia e a letra saía VAZIA ou cortada: 3-4 pessoas por dia
+// viam "Não consegui escrever agora". O mesmo defeito do ajuste em 06/10
+// (`recuperacao-letra.ts`). 8000 só dá folga: o modelo para quando termina, e
+// paga-se o que ele escreve, não o teto.
+export const MAX_TOKENS_LETRA = 8000;
+
 export type RespClaude = { texto: string; uso: UsoClaude; stopReason: string | null };
 
 // Uma chamada ao Claude, no formato já validado (medir-custo-letra.mjs):
@@ -270,7 +279,7 @@ async function pedirInsistindo(
   if (!modeloRecusou(r1.texto)) return { texto: r1.texto, stopReason: r1.stopReason, usos };
 
   console.warn("[coautoria] modelo recusou a história, insistindo:", r1.texto.slice(0, 200));
-  const r2 = await chamarClaude(`${userMsg}\n\n${INSISTIR[locale]}`, 4000, locale, MODEL, pais);
+  const r2 = await chamarClaude(`${userMsg}\n\n${INSISTIR[locale]}`, MAX_TOKENS_LETRA, locale, MODEL, pais);
   usos.push({ modelo: MODEL, uso: r2.uso });
   if (modeloRecusou(r2.texto)) {
     console.error("[coautoria] modelo recusou duas vezes:", r2.texto.slice(0, 300));
@@ -293,7 +302,7 @@ export async function pedirRefroes(
 
 /** Etapa 2, sem streaming. Quem chama confere o corte e lê o JSON. */
 export function pedirLetraInteira(userMsg: string, locale: Locale, pais?: string | null) {
-  return pedirInsistindo(userMsg, 4000, locale, MODEL, pais);
+  return pedirInsistindo(userMsg, MAX_TOKENS_LETRA, locale, MODEL, pais);
 }
 
 // ── A LETRA DE DENTRO DE UM JSON PELA METADE ─────────────────────

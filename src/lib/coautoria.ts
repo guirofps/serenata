@@ -12,6 +12,7 @@ import { garantirPaisDoQuiz } from "@/lib/pais-quiz";
 import { paisDaRequisicao } from "@/lib/pais-requisicao.server";
 import {
   MODEL,
+  MAX_TOKENS_LETRA,
   chamarClaude,
   pedirLetraInteira,
   pedirRefroes,
@@ -327,7 +328,7 @@ ${INSTRUCOES[locale].montar(data.refrao)}`;
       headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
       body: JSON.stringify({
         model: MODEL,
-        max_tokens: 4000,
+        max_tokens: MAX_TOKENS_LETRA,
         stream: true,
         system: [{ type: "text", text: systemDaLetra(locale, pais), cache_control: { type: "ephemeral" } }],
         messages: [{ role: "user", content: userMsg }],
@@ -347,6 +348,7 @@ ${INSTRUCOES[locale].montar(data.refrao)}`;
         let enviado = "";
         let uso: UsoClaude = {} as UsoClaude;
         let sobra = "";
+        let motivoFim: string | null = null;
         const leitor = fonte.getReader();
         try {
           for (;;) {
@@ -374,8 +376,9 @@ ${INSTRUCOES[locale].montar(data.refrao)}`;
                 const e = (ev.error ?? {}) as { type?: string; message?: string };
                 throw new Error(`Anthropic ${e.type ?? "erro"} no stream: ${String(e.message ?? "").slice(0, 120)}`);
               }
-              const delta = (ev.delta ?? {}) as { text?: string };
+              const delta = (ev.delta ?? {}) as { text?: string; stop_reason?: string };
               if (typeof delta.text === "string") bruto += delta.text;
+              if (ev.type === "message_delta" && typeof delta.stop_reason === "string") motivoFim = delta.stop_reason;
               const u = (ev.usage ?? (ev.message as { usage?: UsoClaude } | undefined)?.usage) as
                 | UsoClaude
                 | undefined;
@@ -407,7 +410,15 @@ ${INSTRUCOES[locale].montar(data.refrao)}`;
             // JSON torto, letra inteira: recupera campo a campo em vez de jogar
             // fora e pagar outra chamada (ver `recuperarLetra`).
             const recuperada = recuperarLetra(bruto, tituloPadrao);
-            if (!recuperada) throw errJson;
+            if (!recuperada) {
+              // Cortada no teto: diz isso, em vez do "não continha JSON" que
+              // escondia a causa (letra vazia = o pensamento comeu o teto).
+              if (motivoFim === "max_tokens") {
+                console.error("[coautoria] letra cortada no max_tokens | texto:", bruto.length, "| uso:", JSON.stringify(uso));
+                throw new Error("Letra truncada pelo limite de tokens");
+              }
+              throw errJson;
+            }
             console.warn("[coautoria] JSON torto, letra recuperada campo a campo");
             final = recuperada;
           }
@@ -449,7 +460,7 @@ export const aprimorarLetra = createServerFn({ method: "POST" })
 
 ${data.letra}`;
 
-    const { texto, uso, stopReason } = await chamarClaude(userMsg, 4000, locale, MODEL, pais);
+    const { texto, uso, stopReason } = await chamarClaude(userMsg, MAX_TOKENS_LETRA, locale, MODEL, pais);
     if (stopReason === "max_tokens") throw new Error("Letra truncada pelo limite de tokens");
     const p = extrairJson<{ letra: string }>(texto);
 
