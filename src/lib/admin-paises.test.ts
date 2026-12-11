@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { OUTROS_PAISES, SEM_PAIS, paisDaCampanha, paisPeloNome, resumoPaises } from "./admin-paises";
+import { OUTROS_PAISES, SEM_PAIS, paisDaCampanha, paisPeloNome, resumoPaises, somarGastoPorPais } from "./admin-paises";
 
 const linha = (r: ReturnType<typeof resumoPaises>, pais: string) => r.find((x) => x.pais === pais);
 
@@ -119,6 +119,18 @@ describe("resumo por país", () => {
     expect(linha(r, "CO")).toMatchObject({ vendasGoogle: 0, cpaBrl: null });
   });
 
+  it("o ROAS é a receita das vendas do GOOGLE ÷ o gasto do Google, a mesma régua do CPA", () => {
+    const r = resumoPaises(base());
+    // México: R$ 110 de receita, só R$ 55 do Google, sobre R$ 100 → 0,55 (e não 1,1)
+    expect(linha(r, "MX")?.roas).toBe(0.55);
+    // Colômbia: gastou e nenhuma venda do Google → 0, que é prejuízo e não "sem dado"
+    expect(linha(r, "CO")?.roas).toBe(0);
+    expect(linha(r, "PE")?.roas).toBe(0);
+    // EUA: sem gasto, não há o que dividir. "Sem país": o gasto dali não é de mercado nenhum.
+    expect(linha(r, "US")?.roas).toBeNull();
+    expect(linha(r, SEM_PAIS)?.roas).toBeNull();
+  });
+
   it("país fora dos mercados vira `outros`; sem país vira `sem`, por último e sem conversão", () => {
     const r = resumoPaises(base());
     expect(linha(r, OUTROS_PAISES)).toMatchObject({ nome: "Outros países", leads: 1, vendas: 0 });
@@ -160,5 +172,84 @@ describe("resumo por país", () => {
       nomeDaCampanha: new Map(),
     });
     expect(linha(r, "MX")?.leads).toBe(1);
+  });
+});
+
+describe("gasto REAL por país, lido do Google", () => {
+  const linhaGoogle = (campanha: string, criterio: number, brl: number) => ({
+    campaign: { id: campanha },
+    geographicView: { countryCriterionId: String(criterio) },
+    metrics: { costMicros: String(brl * 1e6) },
+  });
+  const entrada = () => ({
+    leads: [
+      { id: "a", campanha: "c-4" },
+      { id: "b", campanha: "c-4" },
+      { id: "c", campanha: "c-4" },
+      { id: "d", campanha: "c-velha" },
+    ],
+    paisDoQuiz: new Map([["a", "MX"], ["b", "MX"], ["c", "CL"], ["d", "PE"]]),
+    vendas: [{ quiz_response_id: "c", receitaBrl: 60, canal: "google" as const }],
+    custoPorCampanha: new Map([["c-4", 200], ["c-velha", 30]]),
+    nomeDaCampanha: new Map<string, string>(),
+  });
+
+  it("traduz o critério do Google pro país e soma por campanha; fora dos mercados é `outros`", () => {
+    const g = somarGastoPorPais([
+      linhaGoogle("c-4", 2484, 70),
+      linhaGoogle("c-4", 2484, 30),
+      linhaGoogle("c-4", 2152, 100),
+      linhaGoogle("c-4", 2630, 5), // Porto Rico
+      linhaGoogle("c-4", 2170, 0), // sem gasto não entra
+    ]);
+    expect([...g.get("c-4")!]).toEqual([["MX", 100], ["CL", 100], [OUTROS_PAISES, 5]]);
+  });
+
+  it("campanha em vários países divide o gasto como o Google gastou, e não tudo no país da maioria", () => {
+    const r = resumoPaises({ ...entrada(), gastoPorPais: somarGastoPorPais([linhaGoogle("c-4", 2484, 50), linhaGoogle("c-4", 2152, 50)]) });
+    expect(linha(r, "MX")?.gastoBrl).toBe(100); // seria 200 pela maioria dos leads
+    expect(linha(r, "CL")).toMatchObject({ gastoBrl: 100, cpaBrl: 100, roas: 0.6 });
+  });
+
+  it("usa a PROPORÇÃO do Google sobre o gasto guardado: o total fecha com o cartão de gasto", () => {
+    const r = resumoPaises({ ...entrada(), gastoPorPais: somarGastoPorPais([linhaGoogle("c-4", 2484, 25), linhaGoogle("c-4", 2152, 75)]) });
+    expect(linha(r, "CL")?.gastoBrl).toBe(150);
+    expect(r.reduce((t, x) => t + x.gastoBrl, 0)).toBe(230);
+  });
+
+  it("campanha que o Google não devolveu segue pela maioria dos leads; sem leitura nenhuma, todas", () => {
+    const r = resumoPaises({ ...entrada(), gastoPorPais: somarGastoPorPais([linhaGoogle("c-4", 2152, 10)]) });
+    expect(linha(r, "PE")?.gastoBrl).toBe(30);
+    expect(linha(resumoPaises({ ...entrada(), gastoPorPais: null }), "MX")?.gastoBrl).toBe(200);
+  });
+});
+
+describe("upsells por país", () => {
+  const entrada = {
+    leads: [{ id: "a", campanha: "c" }],
+    paisDoQuiz: new Map([["a", "MX"]]),
+    vendas: [{ quiz_response_id: "a", receitaBrl: 60, canal: "google" as const }],
+    upsells: [
+      { pais: "MX", receitaBrl: 40, canal: "google" as const },
+      { pais: "MX", receitaBrl: 20, canal: "email" as const },
+      { pais: null, receitaBrl: 15, canal: "organico" as const },
+    ],
+    custoPorCampanha: new Map([["c", 100]]),
+    nomeDaCampanha: new Map<string, string>(),
+  };
+
+  it("conta à parte, e não mexe em vendas, conversão nem CPA", () => {
+    const mx = linha(resumoPaises(entrada), "MX");
+    expect(mx).toMatchObject({ vendas: 1, conversaoPct: 100, cpaBrl: 100, upsells: 2, upsellBrl: 60 });
+  });
+
+  it("entra na receita, e no ROAS só o de quem veio do Google", () => {
+    const mx = linha(resumoPaises(entrada), "MX");
+    expect(mx?.receitaBrl).toBe(120);
+    expect(mx?.roas).toBe(1); // (60 + 40) ÷ 100
+  });
+
+  it("upsell sem país conhecido fica na linha sem país, em vez de sumir", () => {
+    expect(linha(resumoPaises(entrada), SEM_PAIS)).toMatchObject({ upsells: 1, upsellBrl: 15, vendas: 0 });
   });
 });

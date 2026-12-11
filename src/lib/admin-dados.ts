@@ -9,7 +9,7 @@ import { porTemaDe, type LinhaTema } from "@/lib/admin-tema";
 import { resumoTv, type ResumoTv } from "@/lib/admin-tv";
 import { resumoLps, type ResumoLp } from "@/lib/admin-lps";
 import { lpsDaMarca } from "@/lib/lp-origem";
-import { resumoPaises, type ResumoPais } from "@/lib/admin-paises";
+import { resumoPaises, somarGastoPorPais, type GastoPorPais, type ResumoPais } from "@/lib/admin-paises";
 import { ehBallad } from "@/lib/marca-identidade";
 import { cortarDiaDoGasto, cpaDoCanal, diasDaJanela, gastoAteOMinuto, somarGasto, type CorteDoGasto } from "@/lib/gasto-midia";
 import { taxaDoPedido } from "@/lib/taxa-gateway";
@@ -268,6 +268,8 @@ export type Painel = {
    * `null` na Serenata e quando a leitura do país falhou.
    */
   paises: ResumoPais[] | null;
+  /** O gasto por país veio do Google (real)? `false` = ele não respondeu e valeu a estimativa. */
+  paisesGastoReal: boolean;
 
   /**
    * POR PÁGINA DE ENTRADA. Qual porta converte melhor.
@@ -1462,8 +1464,11 @@ async function montarPainel(
   // Aqui, se a leitura falhar, só este cartão some. Só as linhas COM país
   // trafegam: quem largou o quiz antes da letra não tem, e é a maioria.
   let paises: ResumoPais[] | null = null;
+  let paisesGastoReal = false;
   if (ehBallad()) {
     try {
+      // Dispara já, e corre junto das leituras do banco. Nunca lança.
+      const lendoGasto = gastoPorPaisDoGoogle(diasData);
       const comPais = await lerJanela<{ id: string; created_at: string; pais: string | null }>(
         ({ desde: d, ate: a, cursor, limite }) => {
           const base = db
@@ -1507,7 +1512,91 @@ async function montarPainel(
         }
         for (const c of nomes ?? []) nomeDaCampanha.set(String(c.id), String(c.nome ?? ""));
       }
+      // ── DE QUE PAÍS É CADA UPSELL ──────────────────────────
+      //
+      // Vídeo e música extra nascem SEM quiz no pedido (senão o webhook da
+      // música os entregaria de novo). O dono sai da música, no vídeo, e do
+      // e-mail, na extra (que também não leva `musica_id`). O e-mail do quiz
+      // está como a pessoa digitou ("Ana@…", o iPhone põe maiúscula), e o do
+      // upsell em minúscula: por isso primeiro o pedido da música da mesma
+      // pessoa, e só depois o quiz, pelas duas grafias.
+      const pagosUpsell = pagos.filter((p) => !p.quiz_response_id);
+      const minusculo = (e: string | null | undefined) => String(e ?? "").trim().toLowerCase();
+      const quizDaMusica = new Map(musicas.map((m) => [m.id, m.quiz_response_id]));
+      const musicasDeFora = [
+        ...new Set(pagosUpsell.map((p) => p.musica_id).filter((m): m is string => !!m && !quizDaMusica.has(m))),
+      ];
+      for (let i = 0; i < musicasDeFora.length; i += 200) {
+        const { data: ms, error: erroMs } = await db
+          .from("musicas")
+          .select("id, quiz_response_id")
+          .in("id", musicasDeFora.slice(i, i + 200));
+        if (erroMs) throw new Error(erroMs.message);
+        for (const m of ms ?? []) quizDaMusica.set(String(m.id), m.quiz_response_id as string | null);
+      }
+      const quizDoEmail = new Map<string, string>();
+      for (const p of pagos) {
+        const e = minusculo(p.email);
+        if (p.quiz_response_id && e) quizDoEmail.set(e, p.quiz_response_id);
+      }
+      const emailsSemQuiz = [
+        ...new Set(
+          pagosUpsell
+            .filter((p) => !(p.musica_id && quizDaMusica.get(p.musica_id)))
+            .map((p) => minusculo(p.email))
+            .filter((e) => e && !quizDoEmail.has(e)),
+        ),
+      ];
+      for (let i = 0; i < emailsSemQuiz.length; i += 100) {
+        const lote = emailsSemQuiz.slice(i, i + 100);
+        const { data: qs, error: erroQs } = await db
+          .from("quiz_responses")
+          .select("id, email")
+          .in("email", [...lote, ...lote.map((e) => e[0].toUpperCase() + e.slice(1))])
+          .not("pais", "is", null)
+          .order("created_at");
+        if (erroQs) throw new Error(erroQs.message);
+        // Em ordem de data: fica o quiz mais novo da pessoa.
+        for (const q of qs ?? []) quizDoEmail.set(minusculo(q.email as string), String(q.id));
+      }
+      const quizDoUpsell = (p: Pedido) =>
+        (p.musica_id ? quizDaMusica.get(p.musica_id) : null) ?? quizDoEmail.get(minusculo(p.email)) ?? null;
+      // O país e a atribuição desses quizzes, que podem ser de antes da janela.
+      const atribuicaoDoUpsell = new Map<string, unknown>(atribuicaoDoQuiz);
+      const quizzesQueFaltam = [
+        ...new Set(
+          pagosUpsell
+            .map(quizDoUpsell)
+            .filter((q): q is string => !!q && !(paisDoQuiz.has(q) && atribuicaoDoUpsell.has(q))),
+        ),
+      ];
+      for (let i = 0; i < quizzesQueFaltam.length; i += 200) {
+        const { data: qs, error: erroQs } = await db
+          .from("quiz_responses")
+          .select("id, pais, attribution")
+          .in("id", quizzesQueFaltam.slice(i, i + 200));
+        if (erroQs) throw new Error(erroQs.message);
+        for (const q of qs ?? []) {
+          paisDoQuiz.set(String(q.id), (q as { pais?: string | null }).pais ?? null);
+          atribuicaoDoUpsell.set(String(q.id), q.attribution);
+        }
+      }
+      const gastoPorPais = await lendoGasto;
+      paisesGastoReal = gastoPorPais !== null;
       paises = resumoPaises({
+        gastoPorPais,
+        upsells: pagosUpsell.map((p) => {
+          const q = quizDoUpsell(p);
+          return {
+            pais: q ? (paisDoQuiz.get(q) ?? null) : null,
+            receitaBrl: valorDe(p) * cambio,
+            canal: canalDaVenda(
+              (q ? atribuicaoDoUpsell.get(q) : null) as Record<string, unknown> | null,
+              p.cupom,
+              p.veio_de,
+            ),
+          };
+        }),
         leads: leads.map((l) => ({ id: l.id, campanha: chaveOrigem(l.attribution).campanha })),
         paisDoQuiz,
         vendas: pagos.map((p) => ({
@@ -1756,6 +1845,7 @@ async function montarPainel(
     tv,
     lps,
     paises,
+    paisesGastoReal,
     porEntrada,
     gastos,
 
@@ -1864,6 +1954,31 @@ async function montarPainel(
  * `null` e a tela some com as setinhas. Número de ontem é bom de ter; número
  * de hoje é o que não pode faltar.
  */
+/**
+ * O gasto REAL do Google por campanha e país, lido na hora (`geographic_view`).
+ * `metricas_campanha` não guarda país. São poucas linhas (campanha × país, sem o
+ * dia) e ~1s; passou de 6s ou falhou, devolve `null` e a tabela por país usa a
+ * estimativa pela maioria dos leads. Nunca lança.
+ */
+async function gastoPorPaisDoGoogle(dias: { de: string; ate: string }): Promise<GastoPorPais | null> {
+  try {
+    const { consultarGoogleAds, tokenGoogleAds } = await import("../../inngest/lib/google-ads");
+    return await Promise.race([
+      (async () =>
+        somarGastoPorPais(
+          await consultarGoogleAds(
+            `SELECT campaign.id, geographic_view.country_criterion_id, metrics.cost_micros FROM geographic_view WHERE segments.date BETWEEN '${dias.de}' AND '${dias.ate}' AND metrics.cost_micros > 0`,
+            await tokenGoogleAds(),
+          ),
+        ))(),
+      new Promise<null>((ok) => setTimeout(() => ok(null), 6000)),
+    ]);
+  } catch (err) {
+    console.error("[admin] gasto por país não lido do Google:", err);
+    return null;
+  }
+}
+
 /**
  * O DIA QUE A JANELA ANTERIOR CORTA NO MEIO, com o Google gasto até o corte.
  *

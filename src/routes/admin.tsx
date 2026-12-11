@@ -1340,7 +1340,7 @@ function Corpo({
                 <p className="mb-2 text-[11px] uppercase tracking-wider text-[var(--tinta-suave)]">
                   Por país
                 </p>
-                <Tabela cabecalho={["País", "Leads", "Vendas", "Conversão", "Receita", "Gasto Google", "CPA Google"]}>
+                <Tabela cabecalho={["País", "Leads", "Vendas", "Conversão", "Upsells", "Receita", "Gasto Google", "CPA Google", "ROAS Google"]}>
                   {dados.paises.map((l) => (
                     <tr key={l.pais} className={cn(l.vendas > 0 && "bg-[var(--acento)]/5")}>
                       <td className="px-3 py-2.5 font-medium">
@@ -1364,6 +1364,12 @@ function Corpo({
                         {l.conversaoPct !== null ? pc(l.conversaoPct) : "—"}
                       </td>
                       <td className="px-3 py-2.5 text-right tabular-nums">
+                        {l.upsells}
+                        {l.upsells > 0 && (
+                          <span className="block text-[10px] text-[var(--tinta-suave)]">{brl(l.upsellBrl)}</span>
+                        )}
+                      </td>
+                      <td className="px-3 py-2.5 text-right tabular-nums">
                         {l.receitaBrl > 0 ? brl(l.receitaBrl) : "—"}
                       </td>
                       <td className="px-3 py-2.5 text-right tabular-nums">
@@ -1372,14 +1378,26 @@ function Corpo({
                       <td className="px-3 py-2.5 text-right tabular-nums">
                         {l.cpaBrl !== null ? brl(l.cpaBrl) : "—"}
                       </td>
+                      <td
+                        className={cn(
+                          "px-3 py-2.5 text-right font-medium tabular-nums",
+                          l.roas !== null && l.roas < 1 && "text-[var(--acento)]",
+                        )}
+                      >
+                        {l.roas !== null ? `${l.roas.toFixed(2)}x` : "—"}
+                      </td>
                     </tr>
                   ))}
                 </Tabela>
                 <p className="mt-2 text-xs text-[var(--tinta-suave)]">
                   O país é gravado quando a pessoa chega na letra, então a conversão aqui é de quem
-                  chegou lá (vendas ÷ leads do país) e fica acima da do cartão geral. O gasto de cada
-                  campanha do Google vai inteiro pro país de onde veio a maioria dos leads dela; campanha
-                  sem lead entra pelo nome. O CPA divide esse gasto só pelas vendas que vieram do Google.
+                  chegou lá (vendas ÷ leads do país) e fica acima da do cartão geral. Upsell é vídeo e
+                  música extra, pelo país de quem comprou: entra na receita e no ROAS, mas não em vendas,
+                  conversão e CPA. CPA e ROAS contam só quem veio do Google, por isso o ROAS é menor que
+                  Receita ÷ Gasto.{" "}
+                  {dados.paisesGastoReal
+                    ? "O gasto é o que o Google gastou de verdade em cada país."
+                    : "O Google não respondeu agora: o gasto desta tabela é uma ESTIMATIVA (cada campanha inteira no país de onde veio a maioria dos leads dela). Recarregue pra ver o real."}
                 </p>
               </div>
             )}
