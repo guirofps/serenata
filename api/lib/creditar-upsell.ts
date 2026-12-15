@@ -22,6 +22,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { literalLike } from "../../src/lib/sql-like.js";
+import { statusDoVideoNovo } from "../../src/lib/video-agora.js";
 
 export type OfertaPaga = { id: string; creditos: number };
 
@@ -123,18 +124,36 @@ export async function creditarUpsell(
     }
     if (!musicaId) musicaId = await unicaMusicaDoEmail(sb, args.email);
 
+    // SEM FOTO, NASCE ESPERANDO AS FOTOS (14/12, teste `video_agora`). O vídeo
+    // comprado na /obrigado é pago antes de ela subir qualquer foto; renderizar
+    // agora sairia com o fundo da marca. Igual ao bump: `aguardando_fotos`, sem
+    // render, e o editor ("Gerar meu vídeo") ou o `videoPendente` disparam.
+    // Leitura que falha conta como "tem foto": o caminho de sempre.
+    let status: string | null = null;
+    if (musicaId) {
+      const { data: m, error: erroFotos } = await sb
+        .from("musicas")
+        .select("foto_path, galeria")
+        .eq("id", musicaId)
+        .maybeSingle();
+      if (!erroFotos && m) {
+        const fotos = (m.foto_path ? 1 : 0) + (((m.galeria as string[] | null) ?? []).length || 0);
+        status = statusDoVideoNovo(fotos);
+      }
+    }
+
     const { data: novo, error } = await sb
       .from("videos")
-      .insert({ email: args.email, pedido_id: args.pedidoId, musica_id: musicaId })
+      .insert({ email: args.email, pedido_id: args.pedidoId, musica_id: musicaId, ...(status ? { status } : {}) })
       .select("id")
       .maybeSingle();
     if (error && error.code !== "23505") {
       out.erro = [out.erro, `vídeo: ${error.message}`].filter(Boolean).join(" · ");
     } else {
       out.video = !error;
-      // Só pede render de linha NOVA e com música. 23505 é reenvio do mesmo
-      // pagamento: o render dele já foi pedido na primeira vez.
-      if (novo?.id && musicaId) await pedirRender(novo.id as string);
+      // Só pede render de linha NOVA, com música e com foto. 23505 é reenvio do
+      // mesmo pagamento: o render dele já foi pedido na primeira vez.
+      if (novo?.id && musicaId && !status) await pedirRender(novo.id as string);
     }
   }
 

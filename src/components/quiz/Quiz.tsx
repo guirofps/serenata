@@ -21,7 +21,18 @@ import { carimbarTema, idiomaTemTema, temaEfetivo, type Tema } from "@/lib/tema"
 import { type Locale, TAG_IDIOMA, caminho } from "@/lib/i18n";
 import { t } from "@/lib/textos";
 import { corrigirTypoCerto, sugerirEmail } from "@/lib/email-typo";
-import { carimbarExperimentos, varianteDe } from "@/lib/experimentos";
+import { atributoDe, carimbarExperimentos, varianteDe } from "@/lib/experimentos";
+import { ehBallad } from "@/lib/marca-identidade";
+import {
+  ESPERA_DO_TOQUE_MS,
+  EXP_QUIZ_TOQUE,
+  PASSO_ENXUTO,
+  avancaNoToque,
+  bracoExposto,
+  opcoesDaRelacao,
+  quizToqueLigado,
+  quizToqueVale,
+} from "@/lib/quiz-toque";
 import { dominioRecebeEmail } from "@/lib/dominio-email";
 import { AberturaPresente } from "@/components/quiz/AberturaPresente";
 import { lembrarIdioma } from "@/components/OfereceIdioma";
@@ -178,6 +189,40 @@ export function Quiz({
   // senão ele reporta o mesmo da última pergunta e o painel mostra
   // "0 completaram" mesmo com gente chegando ao fim.
   const passoFunil = isContact(step) ? total + 1 : qNum;
+
+  // ── TESTE `quiz_toque` (`quiz-toque.ts`) ──────────────────────────────
+  //
+  // O que muda na TELA (lista enxuta, número da barra, "Continuar" dos passos
+  // de toque) sai por classes `qt-*` que só o carimbo do B no <html> ativa:
+  // o HTML do servidor é igual nos dois braços. O avanço no toque é clique e
+  // lê o braço na hora.
+  const toqueVale = quizToqueVale(locale, tema, ehBallad());
+  const [verMaisRelacao, setVerMaisRelacao] = useState(false);
+  // A resposta guardada só decide a lista DEPOIS da hidratação: o servidor não
+  // tem o localStorage, e a 1ª pintura do cliente precisa ser igual à dele.
+  const [montado, setMontado] = useState(false);
+  useEffect(() => setMontado(true), []);
+  const listaRelacao =
+    toqueVale && isQuestion(step) && step.id === PASSO_ENXUTO && step.input === "chips"
+      ? opcoesDaRelacao(step.options, montado ? respostas[step.field] : undefined, verMaisRelacao)
+      : null;
+  // A exposição: uma vez por sessão, quando o "pra quem" monta, nos dois
+  // braços, só com o teste rodando (carimbo cru, nunca o controle de mentira).
+  useEffect(() => {
+    if (step.id !== PASSO_ENXUTO || !toqueVale) return;
+    const braco = bracoExposto(document.documentElement.getAttribute(atributoDe(EXP_QUIZ_TOQUE)));
+    if (braco) void trackEventOnce("quiz_toque_exposto", "v1", { braco });
+  }, [step.id, toqueVale]);
+  // Um avanço pendente por vez: dois toques rápidos não empilham duas
+  // navegações, e voltar antes dos 250ms cancela o que estava pra sair.
+  const avancoRef = useRef<number | null>(null);
+  useEffect(
+    () => () => {
+      if (avancoRef.current) window.clearTimeout(avancoRef.current);
+      avancoRef.current = null;
+    },
+    [step.id],
+  );
 
   useEffect(() => {
     // PRIMEIRA COISA: quem já comprou nesta sessão começa uma NOVA.
@@ -611,7 +656,8 @@ export function Quiz({
           )}
           <Progress value={qNum ? (qNum / total) * 100 : 4} className="flex-1" />
           {isQuestion(step) && (
-            <span className="text-xs text-muted-foreground">
+            // `qt-numero`: o B do `quiz_toque` não mostra o "1/8".
+            <span className={`text-xs text-muted-foreground${toqueVale ? " qt-numero" : ""}`}>
               {qNum}/{total}
             </span>
           )}
@@ -818,14 +864,43 @@ export function Quiz({
                   // primeiro toque não é a resposta final, e onde existe
                   // `extraChips` (o tom) avançar sozinho pularia um campo que
                   // a pessoa nem viu.
-                  const podeAvancar =
+                  const legado =
                     !step.multi && !step.extraChips && getOrAssignVariant() === "B";
-                  // 220ms: tempo de a borda do chip acender. Sem isso a tela
-                  // troca no meio do toque e parece falha, não resposta.
-                  if (podeAvancar) setTimeout(goNext, 220);
+                  // TESTE `quiz_toque` B: a mesma ideia, ligada pelo sorteio
+                  // do banco. Tocar de novo no chip já escolhido também chama
+                  // aqui (escolha única sempre chama `onChange`) e avança.
+                  const toque =
+                    avancaNoToque(step) && quizToqueLigado(varianteDe(EXP_QUIZ_TOQUE), locale, tema, ehBallad());
+                  // 220ms (250 no teste): tempo de a borda do chip acender.
+                  // Sem isso a tela troca no meio do toque e parece falha.
+                  if (legado || toque) {
+                    if (avancoRef.current) window.clearTimeout(avancoRef.current);
+                    avancoRef.current = window.setTimeout(() => {
+                      avancoRef.current = null;
+                      goNext();
+                    }, toque ? ESPERA_DO_TOQUE_MS : 220);
+                  }
                 }}
                 respostas={respostas}
                 onChangeExtra={setResposta}
+                escondidas={
+                  listaRelacao?.escondidas.length
+                    ? new Set(listaRelacao.escondidas.map((o) => o.value))
+                    : undefined
+                }
+                verMais={
+                  listaRelacao?.escondidas.length
+                    ? {
+                        rotulo: "Ver mais",
+                        aoTocar: () => {
+                          setVerMaisRelacao(true);
+                          void trackEventOnce("quiz_toque_ver_mais", "v1", {
+                            braco: varianteDe(EXP_QUIZ_TOQUE),
+                          });
+                        },
+                      }
+                    : undefined
+                }
               />
             )}
             {step.input === "text" &&
@@ -1049,7 +1124,11 @@ export function Quiz({
           no `py-6`. Foi o pacote que não deixou ninguém saber de quem era a
           culpa da última vez. */}
       {!isIntro(step) && !isReview(step) && !isReveal(step) && !isOferta(step) && (
-        <div ref={barraRef} className="sticky bottom-0 z-10 -mx-3 mt-6 border-t border-border/40 bg-background px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
+        <div
+          ref={barraRef}
+          // `qt-sem-barra`: no B do `quiz_toque` o chip é o botão desses passos.
+          className={`sticky bottom-0 z-10 -mx-3 mt-6 border-t border-border/40 bg-background px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3${toqueVale && avancaNoToque(step) ? " qt-sem-barra" : ""}`}
+        >
           <Button
             size="lg"
             className="cta w-full rounded-full border-0"

@@ -339,6 +339,28 @@ html[data-pais="MX"][data-exp-oxxo_mx^="B"] .so-oxxo-mx {
   display: inline;
 }
 
+/* TESTE `quiz_toque` no quiz do /criar (ver `quiz-toque.ts`). O HTML sai
+   igual nos dois braços; só o carimbo do B no <html> (pela inicial) esconde os
+   chips depois do 6º no "pra quem", mostra o "Ver mais", tira o número da
+   barra de progresso e o "Continuar" dos passos que avançam no toque. As
+   classes só são postas no funil pt sem tema. */
+.qt-ver-mais {
+  display: none;
+}
+html[data-exp-quiz_toque^="B"] .qt-mais {
+  display: none;
+}
+html[data-exp-quiz_toque^="B"] .qt-ver-mais {
+  display: inline-flex;
+}
+html[data-exp-quiz_toque^="B"] .qt-numero {
+  display: none;
+}
+/* Nos passos que avançam no toque, o B não tem "Continuar": o chip é o botão. */
+html[data-exp-quiz_toque^="B"] .qt-sem-barra {
+  display: none;
+}
+
 /* SELO DE BLACK FRIDAY na oferta (teste `black_friday`, ver `black-friday.ts`).
    O cabeçalho nasce escondido; só o carimbo do braço B no <html> acende o
    cartão preto. Fora de @layer de propósito: precisa vencer as utilitárias do

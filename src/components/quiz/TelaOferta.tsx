@@ -25,6 +25,17 @@ import { NaMoeda, PrecoCurto, PrecoDaOferta } from "@/components/quiz/PrecoDaOfe
 import { ROLETA10, descontoNaTela, porcentoDaRoleta } from "@/lib/cupom";
 import { EXP_ROLETA, guardarRoleta, podeVerRoleta, roletaGuardada, roletaLigada, textosDaRoleta } from "@/lib/roleta";
 import { RoletaDesconto } from "@/components/quiz/RoletaDesconto";
+import { EscadaDePlanos } from "@/components/quiz/EscadaDePlanos";
+import {
+  EXP_ESCADA,
+  PLANO_PADRAO,
+  escadaLigada,
+  itemDoPlano,
+  planosDaEscada,
+  podeVerEscada,
+  type PlanoEscada,
+} from "@/lib/oferta-escada";
+import { BUMPS, type ItemBump } from "@/lib/bump";
 import { paisDaTela, valorDoCheckout } from "@/lib/valor-conversao";
 import { bracoLocalDaTela } from "@/lib/preco-local-tela";
 import { ehArgentina, paisAtual } from "@/lib/mercado-es";
@@ -604,6 +615,8 @@ export function TelaOferta({ aoVoltar, locale = "pt" }: { aoVoltar: () => void; 
     texto: string;
     ancora?: string;
     valor: number;
+    /** Teste `oferta_escada`: o plano escolhido na oferta, já somado em `valor`. */
+    item?: ItemBump | null;
   } | null>(null);
   // ── TESTE `pix_reabre` (`pix-reabre.ts`) ─────────────────────────
   //
@@ -760,6 +773,29 @@ export function TelaOferta({ aoVoltar, locale = "pt" }: { aoVoltar: () => void; 
     };
   }, [locale, cupom]);
   const comConvite = convitePct !== null && !descontado && !credito;
+
+  // ── TESTE `oferta_escada` (`oferta-escada.ts`) ───────────────────
+  //
+  // B: a caixa de preço vira três planos, com "música + vídeo" marcado. O
+  // ROLETA10 não tira a escada: o desconto dela é só na música, e o item soma
+  // por cima. Lido uma vez por montagem: a tela não troca de braço no meio.
+  const [bracoEscada] = useState(() => varianteDe(EXP_ESCADA));
+  const [planoEscada, setPlanoEscada] = useState<PlanoEscada>(PLANO_PADRAO);
+  const podeEscada =
+    locale === "pt" &&
+    !ehBallad() &&
+    podeVerEscada({
+      temCupom: Boolean(descontado) && cupom !== ROLETA10,
+      temConvite: comConvite,
+      temCredito: Boolean(credito),
+    });
+  const escadaNaTela = podeEscada && escadaLigada(bracoEscada, locale, ehBallad());
+  const degrausEscada = escadaNaTela ? planosDaEscada(baseDaPessoaC) : [];
+  const degrauEscolhido = degrausEscada.find((d) => d.plano === planoEscada) ?? null;
+  useEffect(() => {
+    if (!podeEscada) return;
+    void trackEventOnce("oferta_escada_exposto", "v1", { braco: bracoEscada });
+  }, [podeEscada, bracoEscada]);
 
   // SELO DE BLACK FRIDAY: o número do selo, ou `null` (sem selo). Só existe
   // pra quem paga o preço cheio da tela; ver `black-friday.ts`.
@@ -1137,6 +1173,12 @@ export function TelaOferta({ aoVoltar, locale = "pt" }: { aoVoltar: () => void; 
     // do dono): o cupom da recuperação é aplicado pelo servidor, e o
     // `checkout_pix` deixou de ser a saída pra Perfect Pay.
     if (locale === "pt") {
+      // TESTE `oferta_escada`: o plano escolhido vira o item do pedido. O valor
+      // que a folha mostra é a música (com o desconto que houver) + o item, a
+      // mesma soma do servidor (`valorComItem`).
+      const itemEscada = escadaNaTela ? itemDoPlano(planoEscada) : null;
+      const extraC = itemEscada ? BUMPS[itemEscada].centavos : 0;
+      if (escadaNaTela) trackEvent("oferta_escada_plano", { plano: planoEscada, braco: bracoEscada });
       // `trackEvent`, NÃO `trackEventOnce`.
       //
       // O `Once` deduplica por navegador, e aqui isso apagava o funil: quem
@@ -1169,9 +1211,10 @@ export function TelaOferta({ aoVoltar, locale = "pt" }: { aoVoltar: () => void; 
         // COM CUPOM, A FOLHA JÁ ABRE NO PREÇO COM DESCONTO. Antes ela mostrava
         // o preço do braço até o QR chegar com o valor do servidor.
         setPagandoComPix({
-          texto: descontado.por,
-          ancora: descontado.de,
-          valor: descontado.porCentavos / 100,
+          texto: reaisDeCentavos(descontado.porCentavos + extraC),
+          ancora: itemEscada ? undefined : descontado.de,
+          valor: (descontado.porCentavos + extraC) / 100,
+          item: itemEscada,
         });
       } else if (comConvite) {
         // A MESMA CONTA DO SERVIDOR (`descontoDoConvite`), sobre o mesmo
@@ -1181,6 +1224,13 @@ export function TelaOferta({ aoVoltar, locale = "pt" }: { aoVoltar: () => void; 
           texto: reaisDeCentavos(finalC),
           ancora: plano.texto,
           valor: finalC / 100,
+        });
+      } else if (itemEscada && degrauEscolhido) {
+        setPagandoComPix({
+          texto: reaisDeCentavos(baseC + extraC),
+          ancora: degrauEscolhido.deCentavos ? reaisDeCentavos(degrauEscolhido.deCentavos) : undefined,
+          valor: (baseC + extraC) / 100,
+          item: itemEscada,
         });
       } else {
         setPagandoComPix({
@@ -1253,6 +1303,7 @@ export function TelaOferta({ aoVoltar, locale = "pt" }: { aoVoltar: () => void; 
               valorTexto={pagandoComPix.texto}
               valorBase={pagandoComPix.valor}
               ancora={pagandoComPix.ancora}
+              itemFixo={pagandoComPix.item ?? undefined}
               email={email ?? ""}
               cupom={descontado ? (cupom ?? undefined) : undefined}
               // A SAÍDA DE EMERGÊNCIA. Fecha a folha e vai pro checkout de
@@ -1302,11 +1353,18 @@ export function TelaOferta({ aoVoltar, locale = "pt" }: { aoVoltar: () => void; 
             // O cupom entra na store como o de um e-mail: a oferta, a folha, o
             // PIX e o cartão já sabem ler, e quem decide o valor é o servidor.
             setCupom(ROLETA10);
-            setPagandoComPix({
-              texto: ganhoDaRoleta.por,
-              ancora: ganhoDaRoleta.de,
-              valor: (ganhoDaRoleta.porCentavos ?? baseDaPessoaC) / 100,
-            });
+            {
+              // Com o plano da escada, o item soma por cima da música com desconto.
+              const item = pagandoComPix?.item ?? null;
+              const extra = item ? BUMPS[item].centavos : 0;
+              const porC = (ganhoDaRoleta.porCentavos ?? baseDaPessoaC) + extra;
+              setPagandoComPix({
+                texto: item ? reaisDeCentavos(porC) : ganhoDaRoleta.por,
+                ancora: item ? undefined : ganhoDaRoleta.de,
+                valor: porC / 100,
+                item,
+              });
+            }
             setRoletaAberta(false);
           }}
           aoDispensar={(giros) => {
@@ -1442,12 +1500,23 @@ export function TelaOferta({ aoVoltar, locale = "pt" }: { aoVoltar: () => void; 
             <div className="mt-4">
               {/* Com cupom, a âncora deixa de ser o preço inventado e passa a ser
               o preço REAL de quem não tem cupom. É mais forte e é verdade. */}
-              <PrecoDaOferta
-                locale={locale}
-                hojePor={C.hojePor}
-                descontado={descontado}
-                porcento={pctRoleta || undefined}
-              />
+              {escadaNaTela ? (
+                <EscadaDePlanos
+                  degraus={degrausEscada}
+                  escolhido={planoEscada}
+                  aoEscolher={(p) => {
+                    setPlanoEscada(p);
+                    trackEvent("oferta_escada_escolheu", { plano: p });
+                  }}
+                />
+              ) : (
+                <PrecoDaOferta
+                  locale={locale}
+                  hojePor={C.hojePor}
+                  descontado={descontado}
+                  porcento={pctRoleta || undefined}
+                />
+              )}
               {pctRoleta > 0 && (
                 <p className="mt-1.5 inline-block rounded-full bg-emerald-600/10 px-3 py-1 text-xs font-semibold text-emerald-700">
                   {locale === "es" ? `${pctRoleta}% de descuento aplicado` : `${pctRoleta}% off applied`}
@@ -1568,7 +1637,15 @@ export function TelaOferta({ aoVoltar, locale = "pt" }: { aoVoltar: () => void; 
               e o tradutor do Chrome não tem nó de texto solto pra desencontrar
               (ver `guarda-tradutor.ts`). */}
           <span key={indo ? "indo" : "parado"}>
-            {credito ? (indo ? C.creditoIndo : C.creditoCta) : indo ? C.abrindo : C.cta(nome)}
+            {credito
+              ? indo
+                ? C.creditoIndo
+                : C.creditoCta
+              : indo
+                ? C.abrindo
+                : escadaNaTela && degrauEscolhido
+                  ? `Quero o presente de ${nome} · ${reaisDeCentavos(degrauEscolhido.porCentavos)}`
+                  : C.cta(nome)}
           </span>
         </Button>
 
@@ -1683,6 +1760,10 @@ export function TelaOferta({ aoVoltar, locale = "pt" }: { aoVoltar: () => void; 
             {credito ? (
               <p className="font-display text-lg font-semibold leading-tight">
                 {C.creditoValor}
+              </p>
+            ) : escadaNaTela && degrauEscolhido ? (
+              <p className="font-display text-lg font-semibold leading-tight">
+                {reaisDeCentavos(degrauEscolhido.porCentavos)}
               </p>
             ) : (
               <PrecoCurto

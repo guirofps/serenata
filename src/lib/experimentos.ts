@@ -487,6 +487,42 @@ export const EXPERIMENTOS: Experimento[] = [
     ativo: false,
     nota: "SERENATA, 11/12. Roleta ao abrir a folha do pagamento. A = a folha de sempre. B = roleta de 4 giros por cima da folha (3%, 5%, 7%, 10%, iguais pra todo mundo); no 4º a pessoa aplica o cupom ROLETA10, 10% a menos só na música (R$ 38 -> R$ 34,20), cobrado pelo servidor. Fora do teste: quem já tem cupom, convite ou crédito. Ler por RECEITA POR SESSÃO EXPOSTA (roleta_exposto, nos dois braços -> pedido pago do quiz), não por conversão: o B precisa converter 11% a mais só pra empatar. Diagnóstico: roleta_girou (giro), roleta_aplicou, roleta_fechou (giros). Pós-clique: no POS_COMPRA do vigiaExperimento.",
   },
+  {
+    // SÓ SERENATA, funil pt sem tema. Ver `quiz-toque.ts`.
+    id: "quiz_toque",
+    variantes: ["A", "B"],
+    peso: [1, 1],
+    // NUNCA `true` aqui: quem liga é a linha da tabela `experimentos`.
+    ativo: false,
+    nota: "SERENATA, 14/12. Menos toques no quiz do /criar. A = o quiz de hoje. B = (1) relação, ocasião e estilo avançam sozinhos no toque do chip, sem o Continuar (a voz, com o tom embaixo, segue com ele); (2) 'Pra quem' mostra os 6 primeiros e um chip 'Ver mais'; (3) a barra de progresso sem o número '1/8'. Só pt sem tema. Ler por braço, entre sessões com quiz_toque_exposto: LEAD POR SESSÃO que respondeu a 1a pergunta e RECEITA POR SESSÃO; toque é só sinal de saúde (o abertura_pergunta subiu isso 18% e empatou em venda).",
+  },
+  {
+    // SÓ SERENATA, escada de três planos na oferta. Ver `oferta-escada.ts`.
+    id: "oferta_escada",
+    variantes: ["A", "B"],
+    peso: [1, 1],
+    // NUNCA `true` aqui: quem liga é a linha da tabela `experimentos`.
+    ativo: false,
+    nota: "SERENATA, 15/12. A = preço único de hoje (R$ 38). B = três planos na oferta, 'Música + vídeo' marcado (Recomendado): só a música R$ 38; música + vídeo R$ 54,90 (de R$ 62,90); presente completo R$ 69,90 (de R$ 87,80). O plano vira item do bump, cobrado e liberado pelo servidor. Fora: cupom (menos ROLETA10), convite e crédito. Ler por RECEITA POR LEAD por braço (oferta_escada_exposto), somando vídeo e quadro comprados depois.",
+  },
+  {
+    // SÓ SERENATA, funil pt, a espera dos refrões. Ver `espera-viva.ts`.
+    id: "espera_viva",
+    variantes: ["A", "B"],
+    peso: [1, 1],
+    // NUNCA `true` aqui: quem liga é a linha da tabela `experimentos`.
+    ativo: false,
+    nota: "SERENATA, 15/12. A espera pelos refrões da coautoria. A = a tela de espera de hoje. B = vídeo de reações mudo em loop + barra pelo tempo decorrido (para em 90%, sem porcentagem) + frases que mudam com o tempo e avisam quando demora. Exposto: espera_viva_exposto (braco), nos dois braços. Ler por quem CHEGOU NOS REFRÕES (coautoria_refroes ÷ coautoria_pedida) como saúde e RECEITA POR LEAD (attribution.exp.espera_viva) pra decidir.",
+  },
+  {
+    // SÓ SERENATA, vídeo-presente por R$ 19,90 na /obrigado. Ver `video-agora.ts`.
+    id: "video_agora",
+    variantes: ["A", "B"],
+    peso: [1, 1],
+    // NUNCA `true` aqui: quem liga é a linha da tabela `experimentos`.
+    ativo: false,
+    nota: "SERENATA, 15/12. A = /obrigado de sempre (vídeo só no editor, R$ 24,90). B = cartão abaixo do 'Ouvir minha música completa' com o vídeo por R$ 19,90 só nesta tela; o servidor confere braço do quiz, música paga há menos de 2h e sem vídeo. Ler por RECEITA DE VÍDEO POR COMPRADOR EXPOSTO em 7 dias (video_agora_exposto), somando o vídeo comprado depois no editor. Pós-compra: no POS_COMPRA do vigiaExperimento.",
+  },
 ];
 
 /**

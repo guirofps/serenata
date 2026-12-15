@@ -74,6 +74,7 @@ export function ResumoDoPedido({
   gerando,
   braco = "A",
   cpfInicial = "",
+  extras,
 }: {
   /** Pra quem é o presente. */
   nome: string;
@@ -104,6 +105,8 @@ export function ResumoDoPedido({
   braco?: BracoFolha;
   /** CPF que este navegador já usou (`lerCpfGuardado`). Só B e C leem. */
   cpfInicial?: string;
+  /** Teste `oferta_escada`: o que o plano escolhido soma à lista do que vem. */
+  extras?: string[];
 }) {
   const [valor, setValor] = useState(email);
   const [editando, setEditando] = useState(false);
@@ -187,6 +190,7 @@ export function ResumoDoPedido({
         "A página presente, com as fotos de vocês",
         "O karaokê, palavra por palavra",
         "Link e QR Code pra mandar, e o MP3 pra baixar",
+        ...(extras ?? []),
       ].map((item) => (
         <li key={item} className="flex items-start gap-2 text-sm leading-snug">
           <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />

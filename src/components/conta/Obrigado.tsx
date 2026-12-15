@@ -23,6 +23,7 @@ import { ConviteOutraMusica } from "@/components/conta/ConviteOutraMusica";
 import { AtalhoOutraMusica } from "@/components/conta/AtalhoOutraMusica";
 import { AtalhoExtraBallad } from "@/components/conta/AtalhoExtraBallad";
 import { CartaoOutraMusica24h } from "@/components/conta/CartaoOutraMusica24h";
+import { CartaoVideoAgora } from "@/components/conta/CartaoVideoAgora";
 import { linkSuporte, TEXTO_SUPORTE } from "@/lib/suporte-whatsapp";
 import { Check, Mail, Inbox, Pencil, Loader2, ArrowRight } from "lucide-react";
 
@@ -607,6 +608,16 @@ export function Obrigado({
               {C.entregaPorLink}
             </p>
           </div>
+        )}
+
+        {/* TESTE `video_agora` (a ligar): no B, o vídeo-presente por R$ 19,90
+            só nesta tela, ABAIXO da ação principal (ouvir/montar), nunca
+            acima. No A nada aparece (o componente só registra a exposição).
+            Quem decide elegibilidade, braço e preço é o servidor
+            (`video-agora.ts`); daqui só sai a pergunta. Só Serenata e pt;
+            crédito e cortesia ficam de fora pelo servidor (sem dinheiro). */}
+        {locale === "pt" && !ehBallad() && presente?.tokenEdicao && (
+          <CartaoVideoAgora tokenEdicao={presente.tokenEdicao} className="mt-8" />
         )}
 
         {/* TESTE `outra_musica_24h` (08/10): no B, o cartão "Faça outra pra

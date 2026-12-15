@@ -24,15 +24,23 @@
 // quando ela toca em "Gerar meu vídeo" no editor, ou sozinho depois de uns
 // dias (`videoPendente`), pra ninguém pagar e ficar sem.
 
-export type ItemBump = "quadro" | "video" | "completo";
+export type ItemBump = "quadro" | "video" | "completo" | "video_escada" | "completo_escada";
 
+// ── OS DEGRAUS DA ESCADA (teste `oferta_escada`, 15/12, `oferta-escada.ts`) ──
+//
+// A mesma máquina do bump, com preço próprio: na oferta, "música + vídeo"
+// sai a R$ 54,90 e o "presente completo" a R$ 69,90 sobre a música de R$ 38
+// (aprovados pelo Ralph). Sufixo próprio porque a Woovi recusa reaproveitar
+// um correlationID com outro valor, e o mesmo quiz pode ter visto o bump antigo.
 export const BUMPS: Record<
   ItemBump,
-  { centavos: number; sufixo: "q" | "v" | "c"; quadro: boolean; video: boolean }
+  { centavos: number; sufixo: "q" | "v" | "c" | "e" | "k"; quadro: boolean; video: boolean }
 > = {
   quadro: { centavos: 2490, sufixo: "q", quadro: true, video: false },
   video: { centavos: 1990, sufixo: "v", quadro: false, video: true },
   completo: { centavos: 2990, sufixo: "c", quadro: true, video: true },
+  video_escada: { centavos: 1690, sufixo: "e", quadro: false, video: true },
+  completo_escada: { centavos: 3190, sufixo: "k", quadro: true, video: true },
 };
 
 /** Qual item o braço do experimento oferece. `null` = controle, sem bump. */
@@ -46,7 +54,7 @@ export function itemDoBraco(braco: string | null | undefined): ItemBump | null {
 }
 
 export function ehItemBump(v: unknown): v is ItemBump {
-  return v === "quadro" || v === "video" || v === "completo";
+  return typeof v === "string" && Object.prototype.hasOwnProperty.call(BUMPS, v);
 }
 
 /** O valor final da cobrança: base + item. */
@@ -82,9 +90,9 @@ export function referenciaComItem(
  * Rede de segurança do webhook: a fonte da verdade é a coluna do pedido.
  */
 export function itemDaReferencia(ref: string): ItemBump | null {
-  const m = /^serenata:[^:]+:(q|v|c)(?::|$)/.exec(ref);
+  const m = /^serenata:[^:]+:(q|v|c|e|k)(?::|$)/.exec(ref);
   if (!m) return null;
-  return m[1] === "q" ? "quadro" : m[1] === "v" ? "video" : "completo";
+  return (Object.keys(BUMPS) as ItemBump[]).find((k) => BUMPS[k].sufixo === m[1]) ?? null;
 }
 
 /** O que a pessoa leva, pelas colunas do pedido (ou pela referência, na falta). */
@@ -114,5 +122,15 @@ export const TEXTO_BUMP: Record<ItemBump, { titulo: string; sub: string; de?: st
     titulo: "Levar o presente completo",
     sub: "O vídeo com as fotos e o quadro pra imprimir, juntos. Sai no mesmo PIX.",
     de: "R$ 49,80",
+  },
+  // Os da escada não aparecem como caixinha (a escolha é feita na oferta); o
+  // texto existe porque o tipo pede, e é o mesmo dos itens equivalentes.
+  video_escada: {
+    titulo: "Música + vídeo com as fotos",
+    sub: "As fotos de vocês passando no ritmo da música, com a letra acendendo. Você sobe as fotos depois.",
+  },
+  completo_escada: {
+    titulo: "O presente completo",
+    sub: "O vídeo com as fotos e o quadro pra imprimir, juntos com a música.",
   },
 };

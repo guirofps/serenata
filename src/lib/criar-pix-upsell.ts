@@ -7,8 +7,8 @@ import { cpfValido, soDigitosCpf } from "@/lib/cpf";
 import { ErroGateway } from "@/lib/gateway";
 import { OFERTAS, type Oferta } from "@/lib/creditos";
 import { centavosComCupom, codigoAplicado, type Alvo } from "@/lib/cupom";
-import { centavosDoVideoDaMusica } from "@/lib/preco-video";
-import { MARCA_ATIVA } from "./marca-identidade.js";
+import { ORIGEM_VIDEO_AGORA, valorDoVideoNoUpsell } from "@/lib/video-agora";
+import { MARCA_ATIVA, ehBallad } from "./marca-identidade.js";
 import { marcarSeVeioDeEmail } from "@/lib/toque-email.server";
 
 // O PIX DOS UPSELLS: música extra, três músicas e quadro.
@@ -77,7 +77,7 @@ export type ResultadoPixUpsell =
        * folha mostra o campo em vez da tela de erro. Quem decide que eles
        * existem e o gateway (`exigeCpf`), nunca a tela.
        */
-      erro: "sem-sessao" | "oferta-invalida" | "gateway" | "cpf-necessario" | "cpf-invalido";
+      erro: "sem-sessao" | "oferta-invalida" | "gateway" | "cpf-necessario" | "cpf-invalido" | "oferta-expirada";
     };
 
 /**
@@ -101,6 +101,12 @@ async function gerarCobranca(
   musicaId?: string | null,
   /** Só o CÓDIGO do cupom (campanha MUSICA10). O valor sai daqui. */
   cupom?: string,
+  /**
+   * DE ONDE veio o pedido, nunca quanto. Só `video_agora` (a /obrigado) muda
+   * algo, e só se o servidor confirmar o braço B e a janela de 2h
+   * (`valorDoVideoNoUpsell`, `video-agora.ts`).
+   */
+  origem?: string,
 ): Promise<ResultadoPixUpsell> {
   {
     const oferta = ofertaValida(ofertaId);
@@ -108,16 +114,30 @@ async function gerarCobranca(
     const musicaDoPedido = oferta.id === "video" ? (musicaId ?? null) : null;
 
     const db = supabaseAdmin();
-    // O vídeo tem preço por música (teste `preco_video`, `preco-video.ts`).
-    const catalogo =
-      oferta.id === "video" ? await centavosDoVideoDaMusica(db, musicaDoPedido) : Math.round(oferta.precoBrl * 100);
     const agora = new Date();
     // O CUPOM, recalculado aqui (07/10). O navegador manda o código; o valor
     // sai do catálogo. A busca do PIX vivo logo abaixo já filtra por
     // `valor_centavos`, então um PIX de R$ 28 nunca é devolvido pra quem
-    // agora tem cupom, nem o contrário.
-    const valorCentavos = centavosComCupom(catalogo, cupom, agora, oferta.id as Alvo);
-    const cupomAplicado = codigoAplicado(catalogo, cupom, agora, oferta.id as Alvo);
+    // agora tem cupom, nem o contrário (e o de R$ 19,90 da /obrigado nunca é
+    // devolvido pra quem paga o vídeo pelo editor a R$ 24,90).
+    //
+    // O vídeo tem preço por música (`preco-video.ts`) e, vindo da /obrigado,
+    // pode sair a R$ 19,90 (teste `video_agora`): `valorDoVideoNoUpsell`.
+    const catalogo = Math.round(oferta.precoBrl * 100);
+    const { valorCentavos, cupomAplicado, videoAgora } =
+      oferta.id === "video"
+        ? await valorDoVideoNoUpsell(db, { musicaId: musicaDoPedido, origem, cupom, agora, ballad: ehBallad() })
+        : {
+            valorCentavos: centavosComCupom(catalogo, cupom, agora, oferta.id as Alvo),
+            cupomAplicado: codigoAplicado(catalogo, cupom, agora, oferta.id as Alvo),
+            videoAgora: false,
+          };
+    // A tela da /obrigado mostrou R$ 19,90. Se o servidor não confirma mais
+    // (passaram as 2h, o teste desligou), NÃO cobra outro valor por baixo do
+    // pano: recusa, e a folha manda pro editor, onde o preço é o de sempre.
+    if (origem === ORIGEM_VIDEO_AGORA && oferta.id === "video" && !videoAgora) {
+      return { ok: false, erro: "oferta-expirada" };
+    }
 
     // ── O GATEWAY DA CONTA, E NAO A WOOVI CRAVADA ────────────────
     //
@@ -258,7 +278,7 @@ export const criarPixUpsell = createServerFn({ method: "POST" })
  * endereço que já recebeu a entrega, e é ele que o webhook vai creditar.
  */
 export const criarPixUpsellPorToken = createServerFn({ method: "POST" })
-  .validator((data: { tokenEdicao: string; ofertaId: string; cpf?: string; cupom?: string }) => data)
+  .validator((data: { tokenEdicao: string; ofertaId: string; cpf?: string; cupom?: string; origem?: string }) => data)
   .handler(async ({ data }): Promise<ResultadoPixUpsell> => {
     if (!data.tokenEdicao) return { ok: false, erro: "sem-sessao" };
     const db = supabaseAdmin();
@@ -279,5 +299,5 @@ export const criarPixUpsellPorToken = createServerFn({ method: "POST" })
 
     // A música vem do TOKEN, nunca do cliente: é a mesma prova de posse que
     // abre o editor. Só o vídeo a usa (ver `gerarCobranca`).
-    return gerarCobranca(email, data.ofertaId, data.cpf, m.id as string, data.cupom);
+    return gerarCobranca(email, data.ofertaId, data.cpf, m.id as string, data.cupom, data.origem);
   });

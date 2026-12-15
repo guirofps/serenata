@@ -8,12 +8,21 @@ export function ChipsStep({
   onChange,
   respostas,
   onChangeExtra,
+  escondidas,
+  verMais,
 }: {
   step: Extract<QuestionStep, { input: "chips" }>;
   value: string | string[] | undefined;
   onChange: (v: string | string[]) => void;
   respostas?: Record<string, unknown>;
   onChangeExtra?: (field: string, v: string) => void;
+  /**
+   * TESTE `quiz_toque` (`quiz-toque.ts`): chips que ganham a classe `qt-mais`.
+   * Eles continuam no HTML; só o carimbo do braço B os esconde (CSS).
+   */
+  escondidas?: ReadonlySet<string>;
+  /** O chip "Ver mais" (classe `qt-ver-mais`, só aparece no B pelo CSS). */
+  verMais?: { rotulo: string; aoTocar: () => void };
 }) {
   const selected = new Set(
     Array.isArray(value) ? value : value ? [value] : [],
@@ -44,6 +53,7 @@ export function ChipsStep({
             onClick={() => toggle(opt.value)}
             className={cn(
               "inline-flex items-center gap-2 rounded-full border-2 px-4 py-2.5 text-sm transition-all",
+              escondidas?.has(opt.value) && "qt-mais",
               on
                 ? "border-primary bg-primary/10 font-semibold text-foreground shadow-sm"
                 : "border-border bg-background text-muted-foreground hover:border-primary/40",
@@ -66,6 +76,15 @@ export function ChipsStep({
           </button>
         );
       })}
+      {verMais && (
+        <button
+          type="button"
+          onClick={verMais.aoTocar}
+          className="qt-ver-mais items-center gap-2 rounded-full border-2 border-dashed border-border bg-background px-4 py-2.5 text-sm text-muted-foreground transition-all hover:border-primary/40"
+        >
+          {verMais.rotulo}
+        </button>
+      )}
     </div>
 
       {/* A SEGUNDA fileira (hoje: o tom). Opcional de propósito: quem não

@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Melhorias do funil Serenata</title>
+<meta name="claude:search" content="Relatório de estratégia e UX do funil de uma música personalizada de presente: onde o funil perde gente, as apostas priorizadas, melhorias tela a tela e um backlog de testes A/B. Tem gráfico de funil, cartões de prioridade, maquetes de celular e uma calculadora de tamanho de amostra. Parecido com um plano de CRO ou auditoria de conversão.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbf3ee,#1b1013);--bg2:light-dark(#f3e4d9,#26161a);--card:light-dark(#fffaf6,#2c1a1f);--ink:light-dark(#2a1418,#f6e9e4);--mut:light-dark(#6e5257,#c9b1ac);--vin:light-dark(#a3243b,#ef7d8f);--vin2:light-dark(#7a1a2c,#ffb3bf);--ouro:light-dark(#b8862a,#e6bd62);--ok:light-dark(#1f7a4d,#6fd39f);--no:light-dark(#b23a2a,#ff8f7e);--ln:light-dark(#ead6cb,#43292f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Poppins,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;line-height:1.08;margin:0 0 .4em;font-weight:700}
+h1{font-size:clamp(32px,5vw,52px)}h2{font-size:clamp(26px,3.4vw,38px)}h3{font-size:20px;line-height:1.2}
+p{margin:0 0 .8em;max-width:70ch}
+.band{padding-block:clamp(32px,5vw,72px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.alt{background:var(--bg2)}
+.vinho{background:var(--vin2);color:#fff}
+:root[data-theme=dark] .vinho,.vinho{--tx:#fff}
+.mut{color:var(--mut)}.small{font-size:14px}
+nav.scroll{display:flex;gap:8px;overflow-x:auto;padding:12px max(5vw,16px);background:var(--card);border-bottom:1px solid var(--ln)}
+nav.scroll a{flex:none;padding:8px 14px;border-radius:99px;border:1px solid var(--ln);color:var(--ink);text-decoration:none;font-size:14px}
+nav.scroll a:hover,nav.scroll a:focus-visible{border-color:var(--vin);color:var(--vin)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+.hero{display:grid;gap:clamp(24px,4vw,56px);grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.hero{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:center}}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:24px}
+.kpi b{display:block;font-family:Fraunces,serif;font-size:clamp(30px,4vw,44px);color:var(--vin);line-height:1}
+.kpi span{font-size:14px;color:var(--mut)}
+.funil{background:var(--card);border:1px solid var(--ln);border-radius:20px;padding:clamp(16px,3vw,28px)}
+.fr{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;margin-bottom:14px}
+.fr .lb{display:flex;justify-content:space-between;gap:8px;font-size:14px}
+.fr .lb b{font-weight:600}
+.bar{height:30px;border-radius:8px;background:var(--vin);display:flex;align-items:center;padding-inline:10px;color:#fff;font-size:13px;font-weight:600;white-space:nowrap}
+.drop{font-size:13px;color:var(--no);margin:-6px 0 12px}
+.grid{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:18px;padding:20px}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:3px 10px;border-radius:99px;background:var(--bg2);color:var(--vin);margin-right:6px}
+.tag.ouro{color:var(--ouro)}
+.score{display:flex;gap:10px;margin:10px 0;font-size:13px;color:var(--mut)}
+.score i{font-style:normal;display:inline-flex;align-items:center;gap:4px}
+.dots{display:inline-flex;gap:3px}.dots s{width:8px;height:8px;border-radius:50%;background:var(--ln)}.dots s.on{background:var(--vin)}
+.ganho{font-family:Fraunces,serif;font-size:26px;color:var(--vin);line-height:1.1}
+.rank{display:grid;grid-template-columns:52px minmax(0,1fr);gap:16px;align-items:start;padding:20px 0;border-top:1px solid var(--ln)}
+.rank:first-child{border-top:0}
+.rank .n{font-family:Fraunces,serif;font-size:44px;line-height:1;color:var(--ouro)}
+.telas{display:grid;gap:22px}
+.tela{display:grid;gap:20px;grid-template-columns:minmax(0,1fr);background:var(--card);border:1px solid var(--ln);border-radius:20px;padding:clamp(16px,3vw,28px)}
+@media(min-width:820px){.tela{grid-template-columns:220px minmax(0,1fr)}}
+.fone{width:200px;max-width:100%;margin:0 auto;border-radius:30px;border:8px solid #2a1418;background:#fbf3ee;color:#2a1418;padding:16px 12px 14px;font-size:11px;line-height:1.35;box-shadow:0 14px 30px -14px rgba(60,10,20,.45)}
+.fone .t{font-family:Fraunces,serif;font-size:15px;font-weight:700;text-align:center;margin:6px 0}
+.fone .cta{background:linear-gradient(90deg,#c84557,#a3243b);color:#fff;border-radius:99px;text-align:center;padding:8px;font-weight:600;margin-top:8px}
+.fone .chip{display:inline-block;border:1px solid #e3c7bb;border-radius:99px;padding:3px 7px;margin:2px;background:#fff}
+.fone .chip.on{border-color:#a3243b;background:#fde8eb}
+.fone .box{border:1px solid #e3c7bb;border-radius:10px;padding:7px;background:#fff;margin:5px 0}
+.fone .box.hi{border:2px solid #a3243b}
+.fone .pr{font-family:Fraunces,serif;font-size:18px;font-weight:700}
+.fone .x{text-decoration:line-through;color:#8c6f73}
+.fone .bar2{height:6px;border-radius:9px;background:#ead6cb;overflow:hidden;margin:6px 0}.fone .bar2 span{display:block;height:100%;background:#a3243b}
+ul.li{margin:0;padding-left:18px}ul.li li{margin-bottom:6px}
+.pp{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));margin-top:8px}
+.pp div{border-left:3px solid var(--ln);padding-left:12px}
+.pp .p{border-color:var(--no)}.pp .s{border-color:var(--ok)}
+.pp b{display:block;font-size:13px;color:var(--mut);font-weight:600}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px;background:var(--card);border-radius:14px;overflow:hidden}
+th,td{text-align:left;padding:11px 12px;border-bottom:1px solid var(--ln);vertical-align:top}
+th{font-weight:600;background:var(--bg2)}
+td.pr1{color:var(--vin);font-weight:600;white-space:nowrap}
+.feitos{display:flex;flex-wrap:wrap;gap:8px}
+.feitos span{font-size:13px;padding:7px 12px;border-radius:12px;background:var(--card);border:1px solid var(--ln)}
+.feitos span b{font-weight:600}
+.feitos .g{border-color:var(--ok)}.feitos .p{border-color:var(--no)}
+.cal{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:0;border-top:4px solid var(--ouro)}
+.cal div{padding:14px 14px 0 0}.cal b{display:block;font-family:Fraunces,serif;font-size:20px;color:var(--vin)}
+.calc{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));align-items:end}
+label{display:grid;gap:6px;font-size:14px;font-weight:500}
+input{font:inherit;font-size:16px;padding:10px 12px;border-radius:12px;border:1px solid var(--ln);background:var(--card);color:var(--ink);min-height:44px}
+input:focus-visible,a:focus-visible{outline:3px solid var(--ouro);outline-offset:2px}
+.res{font-family:Fraunces,serif;font-size:28px;color:var(--vin)}
+.vinho h2,.vinho p,.vinho li{color:#fff}
+.vinho .card{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.2);color:#fff}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--ln)}.stack td{display:flow-root;border:0;padding:3px 12px;padding-inline-start:8.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-7.8em;white-space:normal;font-weight:600;color:var(--mut)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:no-preference){.bar{transition:width .6s}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band">
+<div class="wrap hero">
+ <div>
+  <p class="small mut">Serenata · auditoria de funil e UX · 14/12/2026</p>
+  <h1>O funil converte bem depois do e-mail. O dinheiro que sobra está antes dele e depois do pagamento.</h1>
+  <p>Quem deixa o e-mail compra em 14 a 15% dos casos, e isso é forte para low ticket. A perda grande está em dois lugares: 4 de cada 5 sessões vão embora antes de deixar o e-mail, e cada venda leva só uns R$ 3 de upsell. O plano abaixo ataca os dois, começando pelo Natal, que está a 10 dias.</p>
+  <div class="kpis">
+   <div class="kpi"><b>R$ 1,07</b><span>receita por sessão que abriu o /criar</span></div>
+   <div class="kpi"><b>~20%</b><span>das sessões deixam o e-mail</span></div>
+   <div class="kpi"><b>14,5%</b><span>dos leads compram</span></div>
+   <div class="kpi"><b>R$ 3,42</b><span>de upsell por comprador</span></div>
+  </div>
+ </div>
+ <div class="funil" aria-label="Funil por 1.000 sessões">
+  <h3>De cada 1.000 sessões no /criar</h3>
+  <p class="small mut">Taxas das leituras A/B registradas no projeto (ago a nov/2026), arredondadas</p>
+  <div id="funil"></div>
+ </div>
+</div>
+</header>
+
+<nav class="scroll" aria-label="Seções">
+ <a href="#apostas">As 6 apostas</a><a href="#telas">Tela a tela</a><a href="#backlog">Backlog A/B</a><a href="#feitos">Já testado</a><a href="#calendario">Calendário</a><a href="#amostra">Calculadora</a><a href="#regras">Regras do jogo</a>
+</nav>
+
+<section class="band" id="apostas">
+<div class="wrap">
+ <h2>As 6 apostas, em ordem de dinheiro por esforço</h2>
+ <p class="mut">Ganho estimado por 100 vendas, com as premissas escritas em cada uma. É hipótese até o teste dizer.</p>
+ <div id="ranks"></div>
+</div>
+</section>
+
+<section class="band alt" id="telas">
+<div class="wrap">
+ <h2>Tela a tela: o que trava e o que mudar</h2>
+ <p class="mut">Olhado no site publicado e no código. As maquetes mostram a proposta, não a tela de hoje.</p>
+ <div class="telas" id="telasBox"></div>
+</div>
+</section>
+
+<section class="band" id="backlog">
+<div class="wrap">
+ <h2>Backlog de testes A/B</h2>
+ <p>Toda linha segue a regra da casa: A é como está hoje, e a métrica que decide é receita por sessão ou por lead, nunca clique. Prioridade 1 entra esta semana.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Pri.</th><th>Teste</th><th>A × B</th><th>Mede</th><th>Tempo</th></tr></thead><tbody id="tb"></tbody></table></div>
+</div>
+</section>
+
+<section class="band alt" id="feitos">
+<div class="wrap">
+ <h2>O que já foi testado, para não repetir</h2>
+ <p>Verde ganhou ou virou regra, vermelho perdeu, sem cor empatou. A lição de cada um está no rótulo.</p>
+ <div class="feitos" id="feitosBox"></div>
+ <p class="small mut" style="margin-top:14px">O padrão que aparece: mexer no começo do funil subiu cliques e empatou em venda (abertura, prévia até o refrão). O que ganhou foi o pós-compra (obrigado direto, outra música em 24h) e o que reduz atrito real (e-mail conferido, nome cantado). Por isso o plano pesa mais no pós-compra e no checkout.</p>
+</div>
+</section>
+
+<section class="band" id="calendario">
+<div class="wrap">
+ <h2>Calendário: datas são janelas de escala</h2>
+ <div class="cal" id="cal"></div>
+</div>
+</section>
+
+<section class="band alt" id="amostra">
+<div class="wrap">
+ <h2>Quantas pessoas cada teste precisa</h2>
+ <p>Para saber se a diferença é real (95% de confiança, 80% de poder). Taxas pequenas e efeitos pequenos pedem muita gente: é por isso que testar três coisas ao mesmo tempo no mesmo público trava as leituras.</p>
+ <div class="calc">
+  <label for="base">Taxa do braço A (%)<input id="base" type="number" value="14.5" min="0.1" max="99" step="0.1"></label>
+  <label for="lift">Melhora que quer enxergar (%)<input id="lift" type="number" value="10" min="1" max="200" step="1"></label>
+  <label for="dia">Pessoas por dia no teste<input id="dia" type="number" value="700" min="1" step="10"></label>
+  <div><div class="res" id="res"></div><div class="small mut" id="res2"></div></div>
+ </div>
+</div>
+</section>
+
+<section class="band vinho" id="regras">
+<div class="wrap">
+ <h2>Regras do jogo que valem para todo teste</h2>
+ <div class="grid">
+  <div class="card"><h3>Nunca cobrar antes de produzir</h3><p>Bump e pacote só entram se a música já existe ou se o crédito é liberado na hora. Nada de vender entrega expressa.</p></div>
+  <div class="card"><h3>Urgência só se for verdade</h3><p>O prazo do Natal é real. Contagem regressiva falsa, sorteio ou "últimas vagas" derrubam conta no Google e esbarram no CDC (o motivo da JBL em 27/09).</p></div>
+  <div class="card"><h3>Uma alavanca por público</h3><p>Dois testes no mesmo passo e no mesmo público ao mesmo tempo misturam a leitura. Sorteios independentes resolvem entre passos diferentes.</p></div>
+  <div class="card"><h3>Ler pelo dinheiro</h3><p>Receita por sessão ou por lead, com upsell ao lado. Clique, tempo e "chegou à 1ª pergunta" são sinal de saúde, não vencedor.</p></div>
+ </div>
+ <p class="small" style="margin-top:20px;opacity:.85">Fontes: leituras A/B registradas no CLAUDE.md do projeto (agosto a dezembro de 2026) e o site publicado em 14/12. Este Mac não lê o banco: os números são das leituras já feitas, não de uma consulta nova. Os ganhos por 100 vendas são estimativas com premissas declaradas.</p>
+</div>
+</section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+const funil=[
+ ["Abriram o /criar",1000,""],
+ ["Tocaram em começar",480,"43 a 53% tocam no botão da abertura"],
+ ["Deixaram o e-mail (lead)",200,"metade de quem começa larga no meio das ~10 telas do quiz; a maioria dos leads ouve a prévia e não abre o pagamento"],
+ ["Abriram a folha de pagamento (estimado)",88,"conta de trás pra frente: 29 pagos ÷ 33% que pagam"],
+ ["Pagaram",29,"só 1 em 3 de quem abre a folha paga (CPF, ida ao banco)"]
+];
+$("funil").innerHTML=funil.map(([l,n,d])=>`<div class="fr"><div class="lb"><span>${esc(l)}</span><b>${n.toLocaleString("pt-BR")}</b></div><div class="bar" style="width:${Math.max(n/10,9)}%">${n>=200?Math.round(n/10)+"%":""}</div></div>${d?`<p class="drop">${esc(d)}</p>`:""}`).join("");
+
+const ranks=[
+ {t:"Pacote de Natal: mais de uma música no mesmo pedido",tag:"Natal · agora",i:5,c:5,e:3,g:"+R$ 400 a 900",p:"Premissa: 15 a 25% de quem compra leva a 2ª música por +R$ 19 a 24 no próprio checkout (hoje, só 3,4% compram a extra depois, a R$ 28).",d:"No Natal a pessoa presenteia várias pessoas. Hoje ela compra uma, sai e teria que refazer o quiz inteiro. Oferecer na folha \"Leve a música da sua mãe também por +R$ 24\" cria um crédito que ela usa quando quiser, sem cobrar nada que não exista (o crédito já é assim no editor)."},
+ {t:"Upsell de vídeo logo depois do PIX, com preço de agora",tag:"Pós-compra",i:4,c:4,e:3,g:"+R$ 150 a 300",p:"Premissa: o vídeo sobe de 12% para 18 a 24% dos compradores a R$ 19,90 na /obrigado, contra R$ 24,90 depois.",d:"O comprador está no pico de emoção na /obrigado, mas o vídeo só aparece no editor. Uma tela \"Transforme em vídeo com as fotos de vocês, R$ 19,90 só nesta tela\" com o PIX já gerado (copia e cola) captura isso. Medir a receita de vídeo por comprador total, porque pode canibalizar a venda de R$ 24,90 de depois."},
+ {t:"Ler a roleta pela receita, não pelos giros",tag:"Checkout · já no ar",i:3,c:3,e:1,g:"empate a +R$ 120",p:"Premissa: o B precisa converter 11% a mais só para empatar o desconto de 10%.",d:"Já está ligada: na Serenata em A/B 50/50, na Ballad com 100% no B (sem controle, então lá não dá pra saber se ela paga o desconto). Ler em 7 dias pela receita por sessão exposta: desconto treina o cliente e pode só pagar mais barato a quem já ia comprar."},
+ {t:"Folha de pagamento: o CPF fácil já está no ar, falta medir",tag:"Checkout · já no ar",i:2,c:4,e:1,g:"já em produção",p:"O teste folha_pix (08/10) já pôs o CPF dentro da folha, com teclado numérico, máscara, aviso de CPF inválido e CPF lembrado no navegador; desde 15/10 o B roda para 100%.",d:"Esta aposta já foi feita: a leitura de 15/10 deu B à frente (36,0% × 34,2% de pagamento por folha), sem fechar a diferença. O que sobra é pequeno: lembrar o CPF também entre aparelhos exigiria guardar CPF no servidor, e não vale o risco."},
+ {t:"Oferta em 3 caixas: só a música, música + vídeo, presente completo",tag:"Preço",i:4,c:3,e:3,g:"+R$ 200 a 500",p:"Premissa: 25 a 35% escolhem a caixa do meio (R$ 54,90 com vídeo) quando ela aparece como a mais escolhida.",d:"Hoje é preço único. Em low ticket a escada de três opções, com a do meio em destaque, sobe o ticket médio sem tirar o R$ 38 da mesa. Diferente do teste de R$ 54,90 que perdeu: lá o mesmo produto ficou mais caro; aqui o R$ 38 continua lá."},
+ {t:"Recuperação por WhatsApp para quem gerou PIX e não pagou",tag:"Decisão do dono",i:5,c:3,e:4,g:"+R$ 300 a 600",p:"Premissa: o WhatsApp recupera 2 a 3 vezes o que o e-mail recupera (o quase-comprou por e-mail converte 2,2% em 7 dias).",d:"A regra hoje é só e-mail, até existir automação que valha. No low ticket brasileiro o WhatsApp é onde a pessoa está. Vale reabrir a decisão com uma automação simples (só o código PIX e o link), em teste com metade de quem não pagou."}
+];
+const dots=n=>`<span class="dots">${[1,2,3,4,5].map(k=>`<s class="${k<=n?"on":""}"></s>`).join("")}</span>`;
+$("ranks").innerHTML=ranks.map((r,k)=>`<div class="rank"><div class="n">${k+1}</div><div><span class="tag">${esc(r.tag)}</span><h3 style="margin-top:8px">${esc(r.t)}</h3><div class="score"><i>Impacto ${dots(r.i)}</i><i>Confiança ${dots(r.c)}</i><i>Esforço ${dots(r.e)}</i></div><p>${esc(r.d)}</p><div class="ganho">${esc(r.g)} <span class="small mut" style="font-family:Poppins">por 100 vendas</span></div><p class="small mut">${esc(r.p)}</p></div></div>`).join("");
+
+const telas=[
+ {n:"Abertura do /criar",m:`<div class="fone"><div class="t">O presente que não vai parar no fundo da gaveta</div><div class="box">▶ Prévia da Isabela, 45s</div><div class="box hi">🎄 Para entregar no Natal: fica pronta hoje, você escolhe quando ela recebe</div><div class="cta">Criar minha música grátis</div><p style="text-align:center;margin:6px 0 0">★★★★★ +6.600 famílias</p></div>`,
+  p:["A frase \"pronta em 1 minuto, de graça\" promete mais do que o site deveria: a regra da casa é prometer conservador no site e deixar o \"um minuto\" só nos vídeos do dono.","Em desktop a tela fica com muito vazio, e o player de exemplo é pequeno: a prova mais forte do produto (ouvir uma música pronta) ocupa pouco espaço."],
+  s:["Faixa de Natal com o argumento real: pronta hoje e entregue no dia que a pessoa escolher.","Player maior e com o nome cantado em destaque (o teste nome_cantado mostrou que o nome pesa).","Texto conservador: \"a prévia fica pronta em poucos minutos, de graça\"."]},
+ {n:"Perguntas de escolha (relação, ocasião, estilo, voz)",m:`<div class="fone"><div class="bar2"><span style="width:30%"></span></div><div class="t">Pra quem é esse presente?</div><div><span class="chip on">💍 Esposa</span><span class="chip">❤️ Namorada</span><span class="chip">👩 Mãe</span><span class="chip">👨 Pai</span><span class="chip">👧 Filha</span><span class="chip">+ ver mais</span></div><p style="margin:8px 0 0;text-align:center">Tocou, avançou: sem botão Continuar</p></div>`,
+  p:["Cada pergunta pede dois toques: escolher e depois \"Continuar\". São 4 perguntas de escolha, então 4 toques que não precisavam existir.","20 opções de relação numa tela só: as 6 que somam a maior parte das vendas (esposa é 47%, namorada 12%) ficam misturadas com neto, irmão e pet.","O contador mostra 1/8, mas até a letra são umas 11 telas (o 8/8 aparece antes do e-mail, da revisão e da escolha do refrão)."],
+  s:["Avançar sozinho ao tocar numa opção de escolha única (teste A/B: avanço automático).","Mostrar as 6 mais pedidas e um \"ver mais\".","Barra de progresso honesta e sem número, que anda mais rápido no começo."]},
+ {n:"História e recado",m:`<div class="fone"><div class="t">O que a Ana é pra você?</div><div class="box">Ela faz um bolo de fubá que…</div><div><span class="chip">como se conheceram</span><span class="chip">o que admiro</span></div><div class="box hi">🎤 Contar falando (mais fácil)</div><p style="margin:6px 0 0">Exemplo real: \"A gente se conheceu no ônibus 302…\"</p><div class="cta">Continuar</div></div>`,
+  p:["É a tela mais difícil do funil, e é onde boa parte das 280 desistências por mil acontece. Escrever 60 caracteres sobre alguém no celular trava muita gente.","O nome aparece como foi digitado, inclusive em minúscula (\"O que ana é pra você?\")."],
+  s:["Botão de falar em destaque, acima do campo, com a palavra \"mais fácil\".","Um exemplo curto e real de história boa, que ensina o tamanho certo.","Capitalizar o nome nos títulos."]},
+ {n:"Espera da letra e escolha do refrão",m:`<div class="fone"><div class="t">Escrevendo a música da Ana…</div><div class="bar2"><span style="width:62%"></span></div><p style="margin:4px 0">Já tenho o começo do refrão:</p><div class="box hi"><i>\"Ana, do bolo de fubá…\"</i></div><div class="box">▶ Enquanto isso: veja uma reação real (20s)</div></div>`,
+  p:["23% de quem pede os refrões some durante a espera (~127s, medido no teste letra_na_revisao).","O adiantamento da letra (B do letra_na_revisao) não resolveu e foi zerado: a espera continua."],
+  s:["Mostrar a letra nascendo, palavra por palavra (a letra já sai em streaming no servidor).","Ocupar a espera com uma reação real de 20s (o vídeo de reações já existe).","Teste: refrão único escrito de uma vez × escolha entre dois."]},
+ {n:"Oferta, depois da prévia",m:`<div class="fone"><div class="t">A música da Ana está gravada</div><div class="box">▶ Prévia 0:40</div><div class="box"><b>Só a música</b> · <span class="pr">R$ 38</span></div><div class="box hi"><b>Música + vídeo com fotos</b> <span class="chip on" style="font-size:9px">mais escolhido</span><br><span class="x">R$ 62,90</span> <span class="pr">R$ 54,90</span></div><div class="box"><b>Presente completo</b> (+ quadro) · <span class="pr">R$ 69,90</span></div><div class="cta">Quero o presente da Ana</div></div>`,
+  p:["Página longa de propósito (lista, prova, dúvidas), com um preço só. Quem já decidiu rola demais até o botão, e quem quer mais não tem onde gastar.","O teste de dúvidas no topo perdeu (planta a dúvida): o que funciona aqui é mostrar o produto, não defender."],
+  s:["Escada de 3 opções com a do meio em destaque (aposta 5).","Botão de compra fixo embaixo depois que a prévia termina.","Prova real do dia, lida do banco: \"38 músicas entregues hoje\". Número verdadeiro, nunca inventado."]},
+ {n:"Folha do PIX",m:`<div class="fone"><div class="t">Pagar com PIX</div><div class="box">Música da Ana · <b>R$ 38</b></div><div class="box hi">CPF <b>123.456.789-0_</b> <span style="color:#1f7a4d">✓ válido</span></div><div class="box">☐ Levar também a música da mãe (+R$ 24)</div><div class="cta">Gerar PIX</div><p style="margin:6px 0 0;text-align:center">Volte a esta tela depois de pagar 👈</p></div>`,
+  p:["De quem abre a folha, só 30 a 35% pagam; de quem gera o PIX, 73 a 82%. O buraco maior é antes de gerar o código.","O CPF é digitado sem ajuda e o erro só aparece no fim."],
+  s:["Teclado numérico, máscara e validação na hora (aposta 4).","Bump de 2ª música na própria folha (aposta 1).","O pix_volte já em teste: manter e ler em conjunto."]},
+ {n:"Obrigado e editor",m:`<div class="fone"><div class="t">Pronto! A música da Ana é sua 🎉</div><div class="cta" style="background:#2a1418">Ouvir minha música completa</div><div class="box hi"><b>Só nesta tela:</b> vire vídeo com as fotos de vocês<br><span class="x">R$ 24,90</span> <span class="pr">R$ 19,90</span></div><div class="box">Faça outra pra mais alguém · R$ 28</div></div>`,
+  p:["O botão direto para o editor ganhou (+24% de extras por comprador), mas o vídeo ainda só aparece lá dentro, depois de subir fotos.","Upsell médio de R$ 3,42 por comprador: abaixo do que low ticket costuma tirar do pós-compra."],
+  s:["Oferta de vídeo com preço de agora na /obrigado (aposta 2).","Lembrete do Natal: \"agende quando a Ana recebe\", que também coleta o contato de quem ganha."]}
+];
+$("telasBox").innerHTML=telas.map(t=>`<article class="tela"><div>${t.m}</div><div><h3>${esc(t.n)}</h3><div class="pp"><div class="p"><b>O que trava</b><ul class="li">${t.p.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div><div class="s"><b>O que mudar</b><ul class="li">${t.s.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div></div></div></article>`).join("");
+
+const tb=[
+ [1,"natal_pacote","A folha de hoje × B caixa \"leve a música de mais alguém por +R$ 24\", que vira crédito","Receita por sessão exposta; extras por comprador","até 24/12"],
+ [1,"roleta_checkout","A folha × B roleta de 4 giros com 10% (no ar: Serenata 50/50, Ballad 100% B)","Receita por sessão exposta","7 dias"],
+ [1,"video_agora","A /obrigado de hoje × B vídeo a R$ 19,90 só nesta tela, PIX pronto","Receita de vídeo por comprador em 7 dias (somando o de depois)","7 a 10 dias"],
+ [2,"oferta_escada","A preço único × B três caixas com a do meio em destaque","Receita por lead, ticket médio","10 a 14 dias"],
+ [2,"avanco_auto","A escolher + Continuar × B avança ao tocar","Lead por sessão que começou; receita por sessão","7 dias"],
+ [3,"espera_viva","A espera de hoje × B letra aparecendo palavra por palavra + reação real","Quem chega aos refrões ÷ quem pediu; receita por lead","7 dias"],
+ [3,"relacao_curta","A 20 opções × B 6 mais pedidas + ver mais","Responderam a 1ª pergunta; lead por sessão","7 dias"],
+ [3,"historia_voz","A campo de texto primeiro × B botão de falar em destaque e exemplo real","Passaram da história ÷ chegaram nela","7 dias"],
+ [3,"prova_do_dia","A prova fixa × B \"N músicas entregues hoje\" lido do banco","Receita por lead","7 dias"],
+ [4,"zap_recupera","A só e-mail × B WhatsApp com o código PIX 30 min depois (depende de decisão do dono)","Pago em 72h entre quem gerou e não pagou","14 dias"],
+ [4,"preco_29","A R$ 38 × B R$ 29,90 com peso real (o braço D nunca rodou com peso)","Receita por lead","14 dias"]
+];
+$("tb").innerHTML=tb.map(r=>`<tr><td class="pr1">${r[0]}</td><td><b>${esc(r[1])}</b></td><td>${esc(r[2])}</td><td>${esc(r[3])}</td><td>${esc(r[4])}</td></tr>`).join("");
+
+const feitos=[
+ ["g","Preço R$ 38 × R$ 54,90","R$ 38 venceu: R$ 4,74 × 3,50 por lead"],
+ ["g","obrigado_direto","+24% de extras por comprador"],
+ ["g","outra_musica_24h","mais extra em 7 dias"],
+ ["g","nome_cantado","venda 11,4% × 14,2% por lead"],
+ ["g","email_confirma","menos e-mail que volta"],
+ ["g","limite_frequencia","virou regra"],
+ ["p","duvidas_pagamento","dúvida no topo planta a dúvida"],
+ ["p","bump_quadro","canibalizou o vídeo"],
+ ["p","previa_refrao","prévia mais longa vendeu menos"],
+ ["p","letra_na_revisao","adiantar a letra não ajudou"],
+ ["p","recuperacao_prazo","prazo no e-mail: 0 venda"],
+ ["p","email de recusa (Ballad)","3% × 14%"],
+ ["","abertura_pergunta","+18% na 1ª pergunta, venda igual"],
+ ["","ouvir_de_novo","empate"],
+ ["","pix_reabre","empate"],
+ ["","folha_pix","empate"],
+ ["","video_fotos_ja","empate"],
+ ["","resgate_coautoria","vende mais, mas custa ~R$ 0,40 por lead"]
+];
+$("feitosBox").innerHTML=feitos.map(([c,n,l])=>`<span class="${c}"><b>${esc(n)}</b> · ${esc(l)}</span>`).join("");
+
+const cal=[
+ ["14 a 24/12","Natal","Pacote de várias músicas, faixa de Natal na abertura, e-mail para compradores antigos (\"quem mais merece uma?\")."],
+ ["25/12 a 01/01","Ano novo","Retrospectiva do casal: \"o nosso ano em música\". Ângulo de anúncio, não de desconto."],
+ ["Janeiro e fevereiro","Base","Aniversário e homenagem sustentam: é a hora dos testes de UX, sem ruído de data."],
+ ["12/06","Dia dos Namorados","Maior janela do ano para esposa e namorada (59% das vendas). Preparar criativos em maio."],
+ ["2º domingo de maio","Dia das Mães","A régua de e-mail já tem copy própria (temCopy)."]
+];
+$("cal").innerHTML=cal.map(([d,n,t])=>`<div><span class="small mut">${esc(d)}</span><b>${esc(n)}</b><p class="small">${esc(t)}</p></div>`).join("");
+
+const calc=()=>{
+ const p1=Math.min(Math.max(+$("base").value/100,0.001),0.99), l=Math.max(+$("lift").value/100,0.005), dia=Math.max(+$("dia").value,1);
+ const p2=Math.min(p1*(1+l),0.999), pb=(p1+p2)/2, za=1.96, zb=0.8416;
+ const n=Math.ceil(((za*Math.sqrt(2*pb*(1-pb))+zb*Math.sqrt(p1*(1-p1)+p2*(1-p2)))**2)/((p2-p1)**2));
+ $("res").textContent=n.toLocaleString("pt-BR")+" por braço";
+ $("res2").textContent=`≈ ${Math.ceil(2*n/dia)} dias com ${dia.toLocaleString("pt-BR")} pessoas por dia divididas em A e B`;
+};
+["base","lift","dia"].forEach(id=>$(id).addEventListener("input",calc));
+calc();
+}
+</script>
+</body>
+</html>

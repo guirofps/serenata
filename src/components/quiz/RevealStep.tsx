@@ -24,7 +24,10 @@ import { type Locale, caminho } from "@/lib/i18n";
 import { APartirDe } from "@/components/quiz/PrecoDaOferta";
 import { t } from "@/lib/textos";
 import { ehArgentina } from "@/lib/mercado-es";
-import { varianteDe, FORA } from "@/lib/experimentos";
+import { varianteDe, variantesAtuais, FORA } from "@/lib/experimentos";
+import { ehBallad } from "@/lib/marca-identidade";
+import { EXP_ESPERA_VIVA, entraNaEsperaViva, esperaVivaLigada } from "@/lib/espera-viva";
+import { EsperaViva } from "@/components/quiz/EsperaViva";
 import { faltouHistoria } from "@/lib/erro-historia";
 import { chaveDosRefroes, pegarRefroesAdiantados } from "@/lib/letra-na-revisao";
 
@@ -88,6 +91,8 @@ export function RevealStep({ locale = "pt" }: { locale?: Locale }) {
   const jaComecou = useRef(false);
   /** Quantas vezes pediu "outra opção" de refrão. Ver `MAX_REGERAR`. */
   const regeracoes = useRef(0);
+  /** TESTE `espera_viva` (`espera-viva.ts`): a espera dos refrões no braço B. */
+  const [esperaViva, setEsperaViva] = useState(false);
 
   // respostas VIVAS (pós-hidratação), nunca o snapshot do render.
   const vivas = () => useQuizStore.getState().respostas;
@@ -444,7 +449,19 @@ export function RevealStep({ locale = "pt" }: { locale?: Locale }) {
     // A ESCOLHA DO CAMINHO, uma vez só. `varianteDe` lê o atributo que o
     // <head> já carimbou, então não pisca nem sorteia de novo.
     if (varianteDe("fluxo") === "B") caminhoDireto();
-    else carregarRefroes();
+    else {
+      // TESTE `espera_viva`: só a espera dos refrões da coautoria (o caminho
+      // direto espera outra coisa). O exposto sai nos dois braços e só com o
+      // teste ligado (`variantesAtuais` traz só quem tem carimbo no <html>).
+      if (entraNaEsperaViva(locale, ehBallad())) {
+        const braco = variantesAtuais()[EXP_ESPERA_VIVA];
+        if (braco) {
+          void trackEventOnce("espera_viva_exposto", "v1", { braco });
+          setEsperaViva(esperaVivaLigada(braco, locale, ehBallad()));
+        }
+      }
+      carregarRefroes();
+    }
   }, [hidratada]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Frases de loading só na carga inicial dos refrões.
@@ -456,6 +473,11 @@ export function RevealStep({ locale = "pt" }: { locale?: Locale }) {
 
   // ── telas ──────────────────────────────────────────────────────
   if (fase.t === "carregando") {
+    // Braço B do `espera_viva`: a espera dos refrões (não a da letra em volta
+    // do refrão escolhido, que já mostra a letra nascendo).
+    if (esperaViva && !fase.parcial && fase.msg !== T.loadingRefrao) {
+      return <EsperaViva nome={respostas.nome as string | undefined} />;
+    }
     const msg = fase.msg === "" ? T.loadingLetra[loadingIdx] : fase.msg;
     return (
       <div className="flex flex-col items-center gap-6 py-8 text-center">

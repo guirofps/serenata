@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { criarPix, type ResultadoPix } from "@/lib/criar-pix";
 import { BUMPS, itemDoBraco, type ItemBump } from "@/lib/bump";
+import { extrasDoItem } from "@/lib/oferta-escada";
 import { varianteDe, FORA } from "@/lib/experimentos";
 import { cobrarCartao } from "@/lib/criar-cartao";
 import { FormularioCartao } from "@/components/quiz/FormularioCartao";
@@ -90,6 +91,7 @@ export function PixTransparente({
   pixInicial,
   aoGerar,
   aoPago,
+  itemFixo,
 }: {
   nome: string;
   titulo: string | null;
@@ -115,6 +117,12 @@ export function PixTransparente({
   aoGerar?: (referencia: string) => void;
   /** Braço B do `pix_reabre`: caiu, esquece a referência antes de sair. */
   aoPago?: () => void;
+  /**
+   * TESTE `oferta_escada`: o plano que ela escolheu na oferta. Já vem somado em
+   * `valorTexto`/`valorBase`; aqui só viaja pro servidor (que cobra pelo
+   * catálogo) e tira a caixinha do bump, porque a escolha já foi feita.
+   */
+  itemFixo?: ItemBump;
 }) {
   const [fase, setFase] = useState<Fase>(() =>
     pixInicial
@@ -306,7 +314,7 @@ export function PixTransparente({
   // `quadro` ficou com o nome antigo, mas é "a caixinha está marcada", seja
   // qual for o item do braço.
   const [quadro, setQuadro] = useState(false);
-  const bumpItem: ItemBump | null = quadro && itemBump ? itemBump : null;
+  const bumpItem: ItemBump | null = itemFixo ?? (quadro && itemBump ? itemBump : null);
 
   // A última tentativa, pra "tentar de novo" repetir exatamente o mesmo pedido.
   const ultimaTentativa = useRef<[string, string | undefined, string | undefined] | null>(null);
@@ -376,7 +384,9 @@ export function PixTransparente({
   if (fase.t === "cartao") {
     return (
       <FormularioCartao
-        precoTexto={bumpItem ? reaisTotal(valorBase + BUMPS[bumpItem].centavos / 100) : valorTexto}
+        precoTexto={
+          itemFixo ? valorTexto : bumpItem ? reaisTotal(valorBase + BUMPS[bumpItem].centavos / 100) : valorTexto
+        }
         emailDoQuiz={email}
         telefoneDoQuiz={useQuizStore.getState().whatsapp}
         cobrando={cobrando || saindo}
@@ -478,8 +488,9 @@ export function PixTransparente({
       email={email}
       telefoneInicial={useQuizStore.getState().whatsapp ?? ""}
       gerando={fase.t === "gerando"}
-      quadro={bumpLigado ? quadro : null}
+      quadro={bumpLigado && !itemFixo ? quadro : null}
       item={itemBump ?? "quadro"}
+      extras={extrasDoItem(itemFixo ?? null)}
       aoTrocarQuadro={(v) => {
         setQuadro(v);
         trackEvent("bump_quadro_marcou", { marcado: v, item: itemBump });

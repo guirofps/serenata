@@ -32,7 +32,7 @@ import { musicaDoQuiz, refazerSeFaltou, mandarEmailDeEntrega } from "../lib/entr
 import { subirVendaTiktok } from "../lib/pos-pagamento.js";
 import { creditarUpsell, liberarItensDoBump } from "../lib/creditar-upsell.js";
 import { ofertaDaReferencia } from "../../src/lib/creditos.js";
-import { valorEsperadoDoUpsell, valorGravadoNoPedido, type Alvo } from "../../src/lib/cupom.js";
+import { valorAceitoNoUpsell, type Alvo } from "../../src/lib/cupom.js";
 import { centavosDoVideoDaMusica } from "../../src/lib/preco-video.js";
 import { avisarDonos } from "../../src/lib/avisar-donos.js";
 import {
@@ -129,15 +129,13 @@ async function pagarUpsell(
   // pelo nosso servidor com o que ele cobrou (cupom incluso). Recalcular pelo
   // braço de AGORA prendia quem pagou antes de o preço mudar. Catálogo + cupom
   // só pra pedido sem valor gravado.
-  const esperado =
-    valorGravadoNoPedido(pendente) ??
-    valorEsperadoDoUpsell(
-      oferta.id === "video"
-        ? await centavosDoVideoDaMusica(sb, pendente?.musica_id ?? null)
-        : Math.round(oferta.precoBrl * 100),
-      oferta.id as Alvo,
-      pendente,
-    );
+  // O vídeo da /obrigado a R$ 19,90 (teste `video_agora`) passa por aqui: o
+  // pedido nasceu com 1990 gravado pelo nosso servidor.
+  const esperado = await valorAceitoNoUpsell(pendente, oferta.id as Alvo, () =>
+    oferta.id === "video"
+      ? centavosDoVideoDaMusica(sb, pendente?.musica_id ?? null)
+      : Math.round(oferta.precoBrl * 100),
+  );
   if (status.valorCentavos && status.valorCentavos !== esperado) {
     await auditar(sb, "asaas_upsell_valor_divergente", { referencia, esperado, recebido: status.valorCentavos });
     await alertarDono(

@@ -16,6 +16,7 @@ import { useQuizStore } from "@/lib/quiz-store";
 import { OFERTAS } from "@/lib/creditos";
 import { descontoNaTela, type Alvo } from "@/lib/cupom";
 import { centavosDoVideo } from "@/lib/preco-video";
+import { ORIGEM_VIDEO_AGORA, VIDEO_AGORA_CENTAVOS } from "@/lib/video-agora";
 import { reaisDeCentavos } from "@/lib/indicacao";
 import { TEMA_CLARO } from "@/lib/marca";
 
@@ -57,17 +58,29 @@ type Fase =
   | { t: "erro" }
   | { t: "cartao" }
   /** O banco segurou o cartão pra análise: o webhook libera quando aprovar. */
-  | { t: "analise" };
+  | { t: "analise" }
+  /**
+   * O preço da /obrigado (teste `video_agora`) não vale mais: o servidor
+   * recusou em vez de cobrar outro valor. Nada foi cobrado.
+   */
+  | { t: "expirou" };
 
 export function FolhaPixUpsell({
   ofertaId,
   titulo,
   precoTexto,
   tokenEdicao,
+  origem,
   aoPagar,
   aoFechar,
 }: {
   ofertaId: string;
+  /**
+   * O vídeo oferecido na /obrigado (teste `video_agora`). Só diz DE ONDE vem o
+   * pedido: o servidor confere o braço e a janela e decide o preço. Sem cupom
+   * em cima (o servidor também ignora).
+   */
+  origem?: typeof ORIGEM_VIDEO_AGORA;
   /** Presente: quem chegou pelo link do editor, sem login. */
   tokenEdicao?: string;
   /** O que fazer depois de pagar. Por padrão, recarrega a tela. */
@@ -81,10 +94,13 @@ export function FolhaPixUpsell({
   // O CUPOM DA CAMPANHA (MUSICA10) vale nos extras também (dono, 07/10). A
   // folha mostra o preço com desconto e manda SÓ o código; o servidor
   // recalcula do catálogo. Sem cupom, nada muda.
-  const cupom = useQuizStore((s) => s.cupom);
+  const cupomDaStore = useQuizStore((s) => s.cupom);
+  const cupom = origem ? null : cupomDaStore;
   // O vídeo tem preço por música (teste `preco_video`), lido do token, como no servidor.
   const catalogoC =
-    ofertaId === "video" && tokenEdicao
+    origem === ORIGEM_VIDEO_AGORA
+      ? VIDEO_AGORA_CENTAVOS
+      : ofertaId === "video" && tokenEdicao
       ? centavosDoVideo(tokenEdicao)
       : Math.round((OFERTAS.find((o) => o.id === ofertaId)?.precoBrl ?? 0) * 100);
   const desconto = descontoNaTela(cupom, "pt", catalogoC, ofertaId as Alvo);
@@ -114,7 +130,7 @@ export function FolhaPixUpsell({
       // As mesmas duas portas do PIX: o e-mail que recebe sai da sessão ou do
       // token, nunca do formulário.
       const r = tokenEdicao
-        ? await cobrarCartaoUpsellPorToken({ data: { tokenEdicao, ofertaId, cupom: cupomDaCompra, ...dados } })
+        ? await cobrarCartaoUpsellPorToken({ data: { tokenEdicao, ofertaId, cupom: cupomDaCompra, origem, ...dados } })
         : await (async () => {
             const { data: sess } = await supabase.auth.getSession();
             const token = sess.session?.access_token;
@@ -128,6 +144,10 @@ export function FolhaPixUpsell({
         return;
       }
       trackEvent("cartao_upsell_recusado", { oferta: ofertaId, erro: r.erro });
+      if (r.erro === "oferta-expirada") {
+        setFase({ t: "expirou" });
+        return;
+      }
       setErroCartao(
         r.erro === "recusado" ? r.motivo : "Não consegui processar agora. Tenta o PIX, que cai na hora.",
       );
@@ -158,7 +178,9 @@ export function FolhaPixUpsell({
       // Nenhuma das duas aceita e-mail vindo do navegador: o que prova quem
       // esta comprando e a sessao assinada ou a posse do token.
       const r = tokenEdicao
-        ? await criarPixUpsellPorToken({ data: { tokenEdicao, ofertaId, cpf: cpf || undefined, cupom: cupomDaCompra } })
+        ? await criarPixUpsellPorToken({
+            data: { tokenEdicao, ofertaId, cpf: cpf || undefined, cupom: cupomDaCompra, origem },
+          })
         : await (async () => {
             const { data: sess } = await supabase.auth.getSession();
             const token = sess.session?.access_token;
@@ -178,7 +200,7 @@ export function FolhaPixUpsell({
           return;
         }
         trackEvent("pix_upsell_falhou", { oferta: ofertaId, erro: r.erro });
-        setFase({ t: "erro" });
+        setFase({ t: r.erro === "oferta-expirada" ? "expirou" : "erro" });
         return;
       }
       trackEvent("pix_upsell_gerado", { oferta: ofertaId, reaproveitado: r.reaproveitado });
@@ -313,6 +335,23 @@ export function FolhaPixUpsell({
               setFase({ t: "resumo" });
             }}
           />
+        )}
+
+        {fase.t === "expirou" && (
+          <div className="space-y-3 py-4 text-center">
+            <p className="text-sm font-semibold">Essa condição era só daquela tela</p>
+            <p className="text-xs leading-snug text-[var(--tinta-fraca)]">
+              Nada foi cobrado. O vídeo continua disponível no editor da sua música, pelo preço normal.
+            </p>
+            {tokenEdicao ? (
+              <Button size="lg" className="w-full" onClick={() => (window.location.href = `/editar/${tokenEdicao}`)}>
+                Abrir o editor
+              </Button>
+            ) : null}
+            <Button size="lg" variant="outline" className="w-full" onClick={aoFechar}>
+              Fechar
+            </Button>
+          </div>
         )}
 
         {fase.t === "analise" && (

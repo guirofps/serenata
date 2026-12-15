@@ -29,7 +29,7 @@ import { oQueLeva } from "../../src/lib/bump.js";
 import { enviarVendaUtmify } from "../lib/utmify.js";
 import { venderNoTiktok } from "../lib/tiktok-eventos.js";
 import { OFERTAS } from "../../src/lib/creditos.js";
-import { valorEsperadoDoUpsell, valorGravadoNoPedido, type Alvo } from "../../src/lib/cupom.js";
+import { valorAceitoNoUpsell, type Alvo } from "../../src/lib/cupom.js";
 import { centavosDoVideoDaMusica } from "../../src/lib/preco-video.js";
 import { Resend } from "resend";
 import { avisarDonos } from "../../src/lib/avisar-donos.js";
@@ -132,15 +132,14 @@ async function pagarUpsell(
   // música (teste `preco_video`, 11/10). O valor que o PRÓPRIO pedido gravou
   // vem primeiro (29/10, o mesmo conserto do `asaas.ts`): recalcular pelo braço
   // de agora prendia quem pagou antes de o preço mudar.
-  const esperado =
-    valorGravadoNoPedido(pendente as { valor_centavos?: number | null } | null) ??
-    valorEsperadoDoUpsell(
+  const esperado = await valorAceitoNoUpsell(
+    pendente as { valor_centavos?: number | null; cupom?: string | null; created_at?: string | null } | null,
+    oferta.id as Alvo,
+    () =>
       oferta.id === "video"
-        ? await centavosDoVideoDaMusica(sb, (pendente as { musica_id?: string | null } | null)?.musica_id ?? null)
+        ? centavosDoVideoDaMusica(sb, (pendente as { musica_id?: string | null } | null)?.musica_id ?? null)
         : Math.round(oferta.precoBrl * 100),
-      oferta.id as Alvo,
-      pendente as { cupom?: string | null; created_at?: string | null } | null,
-    );
+  );
   if (status.valorCentavos && status.valorCentavos !== esperado) {
     await auditar(sb, "woovi_upsell_valor_divergente", {
       correlationID,

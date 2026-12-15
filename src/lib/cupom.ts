@@ -310,6 +310,20 @@ export function valorGravadoNoPedido(pedido: { valor_centavos?: number | string 
   return Number.isInteger(v) && v > 0 ? v : null;
 }
 
+/**
+ * O VALOR QUE OS WEBHOOKS ACEITAM NO UPSELL (Asaas e Woovi, 14/12): o gravado
+ * no pedido e, só sem ele, o catálogo com o cupom do pedido. `catalogo` é
+ * chamado só quando precisa (o do vídeo lê o banco). É por aqui que o vídeo da
+ * /obrigado a R$ 19,90 (teste `video_agora`) é aceito e liberado.
+ */
+export async function valorAceitoNoUpsell(
+  pedido: { valor_centavos?: number | string | null; cupom?: string | null; created_at?: string | null } | null,
+  alvo: Alvo,
+  catalogo: () => number | Promise<number>,
+): Promise<number> {
+  return valorGravadoNoPedido(pedido) ?? valorEsperadoDoUpsell(await catalogo(), alvo, pedido);
+}
+
 /** "20/10": a validade como o e-mail escreve. */
 export function validadeCurta(codigo: string): string {
   const c = CUPONS.find((x) => x.codigo === codigo.trim().toUpperCase());

@@ -7,7 +7,8 @@ import { asaas } from "@/lib/asaas";
 import { ErroGateway, type DadosCartao, type TitularCartao } from "@/lib/gateway-cartao";
 import { OFERTAS, type Oferta } from "@/lib/creditos";
 import { centavosComCupom, codigoAplicado, type Alvo } from "@/lib/cupom";
-import { centavosDoVideoDaMusica } from "@/lib/preco-video";
+import { ORIGEM_VIDEO_AGORA, valorDoVideoNoUpsell } from "@/lib/video-agora";
+import { ehBallad } from "@/lib/marca-identidade";
 import { creditarUpsell } from "../../api/lib/creditar-upsell";
 import { marcarSeVeioDeEmail } from "@/lib/toque-email.server";
 import { avisarDonos } from "@/lib/avisar-donos";
@@ -61,7 +62,7 @@ function ipDoPagador(): string | null {
 
 export type ResultadoCartaoUpsell =
   | { ok: true; pago: boolean }
-  | { ok: false; erro: "sem-sessao" | "oferta-invalida" | "sem-ip" | "gateway" }
+  | { ok: false; erro: "sem-sessao" | "oferta-invalida" | "sem-ip" | "gateway" | "oferta-expirada" }
   | { ok: false; erro: "recusado"; motivo: string };
 
 /**
@@ -77,7 +78,15 @@ const JANELA_EM_VOO_MS = 10 * 60_000;
 
 async function cobrar(
   email: string,
-  args: { ofertaId: string; cartao: DadosCartao; titular: TitularCartao; musicaId?: string | null; cupom?: string },
+  args: {
+    ofertaId: string;
+    cartao: DadosCartao;
+    titular: TitularCartao;
+    musicaId?: string | null;
+    cupom?: string;
+    /** De onde veio, nunca quanto: só `video_agora` muda algo (`video-agora.ts`). */
+    origem?: string;
+  },
 ): Promise<ResultadoCartaoUpsell> {
   const oferta = ofertaValida(args.ofertaId);
   if (!oferta) return { ok: false, erro: "oferta-invalida" };
@@ -85,12 +94,30 @@ async function cobrar(
   const musicaDoPedido = oferta.id === "video" ? (args.musicaId ?? null) : null;
   // O cupom (campanha MUSICA10, 07/10): só o código vem do navegador.
   const db = supabaseAdmin();
-  // O vídeo tem preço por música (teste `preco_video`, `preco-video.ts`).
-  const catalogo =
-    oferta.id === "video" ? await centavosDoVideoDaMusica(db, musicaDoPedido) : Math.round(oferta.precoBrl * 100);
   const agora = new Date();
-  const valorCentavos = centavosComCupom(catalogo, args.cupom, agora, oferta.id as Alvo);
-  const cupomAplicado = codigoAplicado(catalogo, args.cupom, agora, oferta.id as Alvo);
+  // O vídeo tem preço por música (`preco-video.ts`) e, vindo da /obrigado, pode
+  // sair a R$ 19,90 (teste `video_agora`): os dois no `valorDoVideoNoUpsell`,
+  // o mesmo do PIX.
+  const catalogo = Math.round(oferta.precoBrl * 100);
+  const { valorCentavos, cupomAplicado, videoAgora } =
+    oferta.id === "video"
+      ? await valorDoVideoNoUpsell(db, {
+          musicaId: musicaDoPedido,
+          origem: args.origem,
+          cupom: args.cupom,
+          agora,
+          ballad: ehBallad(),
+        })
+      : {
+          valorCentavos: centavosComCupom(catalogo, args.cupom, agora, oferta.id as Alvo),
+          cupomAplicado: codigoAplicado(catalogo, args.cupom, agora, oferta.id as Alvo),
+          videoAgora: false,
+        };
+  // O formulário mostrou R$ 19,90: sem a confirmação do servidor, não cobra
+  // outro valor, recusa (mesma regra do PIX).
+  if (args.origem === ORIGEM_VIDEO_AGORA && oferta.id === "video" && !videoAgora) {
+    return { ok: false, erro: "oferta-expirada" };
+  }
 
   const ip = ipDoPagador();
   if (!ip) return { ok: false, erro: "sem-ip" };
@@ -219,7 +246,7 @@ async function cobrar(
   return { ok: true, pago: true };
 }
 
-type Entrada = { ofertaId: string; cartao: DadosCartao; titular: TitularCartao; cupom?: string };
+type Entrada = { ofertaId: string; cartao: DadosCartao; titular: TitularCartao; cupom?: string; origem?: string };
 
 /** PORTA 1: logado no painel. O e-mail sai da sessão, nunca do formulário. */
 export const cobrarCartaoUpsell = createServerFn({ method: "POST" })
