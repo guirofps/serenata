@@ -345,6 +345,50 @@ export function campoDoModelo(bruto: string, chave: string): { texto: string; fe
 }
 
 /**
+ * OS DOIS REFRÕES PELA METADE (15/12, teste `espera_viva`). Lê o array
+ * `refroes` de um JSON ainda chegando e devolve o texto já escrito de cada
+ * item (no máximo dois), com as escapadas desfeitas. Item que ainda não abriu
+ * aspas não entra; escapada cortada no fim do pedaço fica pra próxima volta.
+ */
+export function refroesParciais(bruto: string): string[] {
+  const m = bruto.match(/"refroes"\s*:\s*\[/);
+  if (!m || m.index === undefined) return [];
+  const saida: string[] = [];
+  let i = m.index + m[0].length;
+  while (i < bruto.length && saida.length < 2) {
+    const c = bruto[i];
+    if (c === "]") break;
+    if (c !== '"') {
+      i += 1; // espaço, quebra de linha ou vírgula entre os itens
+      continue;
+    }
+    i += 1;
+    let atual = "";
+    let fechou = false;
+    while (i < bruto.length) {
+      const d = bruto[i];
+      if (d === "\\") {
+        if (i + 1 >= bruto.length) break;
+        const p = bruto[i + 1];
+        atual += p === "n" ? "\n" : p === "t" ? "\t" : p === "r" ? "" : p;
+        i += 2;
+        continue;
+      }
+      if (d === '"') {
+        fechou = true;
+        i += 1;
+        break;
+      }
+      atual += d;
+      i += 1;
+    }
+    saida.push(atual);
+    if (!fechou) break;
+  }
+  return saida;
+}
+
+/**
  * A LETRA QUE JÁ CHEGOU NÃO VAI FORA (01/10).
  *
  * 6% das letras ao vivo caíam no caminho antigo (uma segunda chamada ao

@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { Pause, Play } from "lucide-react";
-import { ETAPAS, etapaDaEspera, legendaDoVideo, progressoDaEspera, tituloDaEspera } from "@/lib/espera-viva";
+import {
+  ETAPAS,
+  etapaDaEspera,
+  legendaDoVideo,
+  progressoDaEspera,
+  tituloDaEspera,
+} from "@/lib/espera-viva";
 
 // O BRAÇO B DO TESTE `espera_viva`: a espera dos refrões com o vídeo de
 // reações e uma barra que anda pelo relógio. As regras (e por que a barra
@@ -10,7 +16,10 @@ import { ETAPAS, etapaDaEspera, legendaDoVideo, progressoDaEspera, tituloDaEsper
 // sai. Com movimento reduzido no sistema, o vídeo NÃO toca sozinho (fica a
 // capa, com o botão de tocar) e a barra anda por degraus, sem transição.
 
-export function EsperaViva({ nome }: { nome?: string }) {
+// Desde 15/12 os refrões chegam ao vivo (`gerarRefroesStream`): assim que o
+// primeiro verso aparece, os dois refrões tomam o lugar do vídeo. O vídeo
+// era o que ocupar a espera; com a coisa de verdade na tela, ela ganha.
+export function EsperaViva({ nome, refroes }: { nome?: string; refroes?: string[] }) {
   const [segundos, setSegundos] = useState(0);
   const [reduzido, setReduzido] = useState(false);
   const [tocando, setTocando] = useState(false);
@@ -58,7 +67,9 @@ export function EsperaViva({ nome }: { nome?: string }) {
 
   return (
     <div className="flex w-full flex-col items-center gap-5 py-6 text-center">
-      <p className="font-display text-xl font-semibold tracking-tight text-foreground">{tituloDaEspera(nome)}</p>
+      <p className="font-display text-xl font-semibold tracking-tight text-foreground">
+        {tituloDaEspera(nome)}
+      </p>
 
       <div className="w-full max-w-sm">
         <div className="h-2 w-full overflow-hidden rounded-full bg-secondary" aria-hidden>
@@ -72,35 +83,53 @@ export function EsperaViva({ nome }: { nome?: string }) {
         </p>
       </div>
 
-      <figure className="w-full max-w-sm">
-        <div
-          className="relative overflow-hidden rounded-[1.2rem] bg-[var(--noite)] p-1"
-          style={{ border: "1px solid oklch(0.78 0.10 82 / 0.35)" }}
-        >
-          <video
-            ref={video}
-            src="/video/reacoes.mp4"
-            poster="/video/reacoes-poster.jpg"
-            muted
-            loop
-            playsInline
-            preload="metadata"
-            className="block w-full rounded-[0.95rem]"
-            onClick={alternar}
-            onPlay={() => setTocando(true)}
-            onPause={() => setTocando(false)}
-          />
-          <button
-            type="button"
-            onClick={alternar}
-            aria-label={tocando ? "Pausar o vídeo" : "Tocar o vídeo"}
-            className="absolute bottom-3 right-3 inline-flex h-9 w-9 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-sm"
-          >
-            {tocando ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-          </button>
+      {refroes && refroes.length > 0 ? (
+        <div className="flex w-full max-w-md flex-col gap-3 text-left" aria-live="polite">
+          {refroes.map((texto, i) => (
+            <div key={i} className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+              <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                {i === 0 ? "Primeiro caminho" : "Segundo caminho"}
+              </p>
+              <p className="whitespace-pre-wrap font-serif text-[17px] leading-relaxed text-foreground">
+                {texto}
+                {i === refroes.length - 1 && (
+                  <span className="ml-0.5 inline-block h-[1.1em] w-[2px] translate-y-[3px] animate-pulse bg-primary align-middle" />
+                )}
+              </p>
+            </div>
+          ))}
         </div>
-        <figcaption className="mt-2 text-sm text-muted-foreground">{legendaDoVideo()}</figcaption>
-      </figure>
+      ) : (
+        <figure className="w-full max-w-sm">
+          <div
+            className="relative overflow-hidden rounded-[1.2rem] bg-[var(--noite)] p-1"
+            style={{ border: "1px solid oklch(0.78 0.10 82 / 0.35)" }}
+          >
+            <video
+              ref={video}
+              src="/video/reacoes.mp4"
+              poster="/video/reacoes-poster.jpg"
+              muted
+              loop
+              playsInline
+              preload="metadata"
+              className="block w-full rounded-[0.95rem]"
+              onClick={alternar}
+              onPlay={() => setTocando(true)}
+              onPause={() => setTocando(false)}
+            />
+            <button
+              type="button"
+              onClick={alternar}
+              aria-label={tocando ? "Pausar o vídeo" : "Tocar o vídeo"}
+              className="absolute bottom-3 right-3 inline-flex h-9 w-9 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-sm"
+            >
+              {tocando ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+            </button>
+          </div>
+          <figcaption className="mt-2 text-sm text-muted-foreground">{legendaDoVideo()}</figcaption>
+        </figure>
+      )}
     </div>
   );
 }

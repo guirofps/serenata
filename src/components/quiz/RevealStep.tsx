@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import {
   gerarRefroes,
+  gerarRefroesStream,
   montarLetra,
   montarLetraStream,
   finalizarLetra,
@@ -45,7 +46,7 @@ import { chaveDosRefroes, pegarRefroesAdiantados } from "@/lib/letra-na-revisao"
 
 
 type Fase =
-  | { t: "carregando"; msg: string; parcial?: string }
+  | { t: "carregando"; msg: string; parcial?: string; refroes?: string[] }
   | { t: "refroes"; dados: RefroesGerados }
   | { t: "editando"; letra: LetraGerada }
   | { t: "revelando"; letra: LetraGerada }
@@ -111,7 +112,7 @@ export function RevealStep({ locale = "pt" }: { locale?: Locale }) {
   // da revisão não pode virar tela de erro que o A não teria mostrado.
   // "Outra opção" e "tentar de novo" nunca passam por aqui com a promessa: ela
   // é consumida no primeiro uso.
-  async function primeirosRefroes(): Promise<RefroesGerados> {
+  async function primeirosRefroes(aoVivo = false): Promise<RefroesGerados> {
     const sessionId = getOrCreateSessionId();
     const adiantada = pegarRefroesAdiantados(chaveDosRefroes(sessionId, vivas(), locale));
     if (adiantada) {
@@ -128,7 +129,72 @@ export function RevealStep({ locale = "pt" }: { locale?: Locale }) {
         });
       }
     }
+    // TESTE `espera_viva` B: os refrões aparecem enquanto são escritos. Se o
+    // fluxo falhar (recusa, sobrecarga, parado), cai na chamada de sempre, que
+    // insiste na recusa. Evento pra ver a queda no painel.
+    if (aoVivo) {
+      try {
+        return await refroesComStreaming(sessionId);
+      } catch (err) {
+        trackEvent("refroes_stream_falhou", {
+          motivo: err instanceof Error ? err.message.slice(0, 120) : "desconhecido",
+        });
+        setFase({ t: "carregando", msg: T.loadingLetra[0] });
+      }
+    }
     return gerarRefroes({ data: { sessionId, respostas: vivas(), locale } });
+  }
+
+  /** Lê o fluxo dos refrões e vai pintando os dois na espera. Sem `final`, lança. */
+  async function refroesComStreaming(sessionId: string): Promise<RefroesGerados> {
+    const resp = (await gerarRefroesStream({
+      data: { sessionId, respostas: vivas(), locale },
+    })) as unknown as Response;
+    if (!resp?.body) throw new Error("sem corpo no stream");
+    const leitor = resp.body.getReader();
+    const dec = new TextDecoder();
+    let sobra = "";
+    let final: RefroesGerados | null = null;
+    // Mesmo limite da letra: parado 25s, ou 60s no total, desiste e cai no antigo.
+    const inicio = Date.now();
+    const lerComLimite = () =>
+      Promise.race([
+        leitor.read(),
+        new Promise<never>((_, rej) =>
+          setTimeout(
+            () => rej(new Error("stream parado")),
+            Math.max(1000, Math.min(25_000, 60_000 - (Date.now() - inicio))),
+          ),
+        ),
+      ]);
+    for (;;) {
+      let pedaco: ReadableStreamReadResult<Uint8Array>;
+      try {
+        pedaco = await lerComLimite();
+      } catch (err) {
+        void leitor.cancel().catch(() => {});
+        throw err;
+      }
+      const { done, value } = pedaco;
+      if (done) break;
+      sobra += dec.decode(value, { stream: true });
+      const linhas = sobra.split("\n");
+      sobra = linhas.pop() ?? "";
+      for (const linha of linhas) {
+        if (!linha.trim()) continue;
+        let msg: { refroes?: string[]; final?: RefroesGerados; erro?: string };
+        try {
+          msg = JSON.parse(linha);
+        } catch {
+          continue;
+        }
+        if (msg.erro) throw new Error(msg.erro);
+        if (msg.refroes?.length) setFase({ t: "carregando", msg: "", refroes: msg.refroes });
+        if (msg.final) final = msg.final;
+      }
+    }
+    if (!final) throw new Error("stream terminou sem os refrões");
+    return final;
   }
 
   // ── A VARIANTE B: DIRETO AO PONTO ─────────────────────────────
@@ -176,7 +242,7 @@ export function RevealStep({ locale = "pt" }: { locale?: Locale }) {
     return true;
   }
 
-  async function carregarRefroes(regen = false) {
+  async function carregarRefroes(regen = false, aoVivo = false) {
     if (regen) {
       if (regeracoes.current >= MAX_REGERAR) return;
       regeracoes.current += 1;
@@ -189,7 +255,7 @@ export function RevealStep({ locale = "pt" }: { locale?: Locale }) {
         ? await gerarRefroes({
             data: { sessionId: getOrCreateSessionId(), respostas: vivas(), locale },
           })
-        : await primeirosRefroes();
+        : await primeirosRefroes(aoVivo);
       setFase({ t: "refroes", dados });
       trackEventOnce("coautoria_refroes", "v1");
     } catch (err) {
@@ -453,14 +519,16 @@ export function RevealStep({ locale = "pt" }: { locale?: Locale }) {
       // TESTE `espera_viva`: só a espera dos refrões da coautoria (o caminho
       // direto espera outra coisa). O exposto sai nos dois braços e só com o
       // teste ligado (`variantesAtuais` traz só quem tem carimbo no <html>).
+      let aoVivo = false;
       if (entraNaEsperaViva(locale, ehBallad())) {
         const braco = variantesAtuais()[EXP_ESPERA_VIVA];
         if (braco) {
           void trackEventOnce("espera_viva_exposto", "v1", { braco });
-          setEsperaViva(esperaVivaLigada(braco, locale, ehBallad()));
+          aoVivo = esperaVivaLigada(braco, locale, ehBallad());
+          setEsperaViva(aoVivo);
         }
       }
-      carregarRefroes();
+      carregarRefroes(false, aoVivo);
     }
   }, [hidratada]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -476,7 +544,7 @@ export function RevealStep({ locale = "pt" }: { locale?: Locale }) {
     // Braço B do `espera_viva`: a espera dos refrões (não a da letra em volta
     // do refrão escolhido, que já mostra a letra nascendo).
     if (esperaViva && !fase.parcial && fase.msg !== T.loadingRefrao) {
-      return <EsperaViva nome={respostas.nome as string | undefined} />;
+      return <EsperaViva nome={respostas.nome as string | undefined} refroes={fase.refroes} />;
     }
     const msg = fase.msg === "" ? T.loadingLetra[loadingIdx] : fase.msg;
     return (

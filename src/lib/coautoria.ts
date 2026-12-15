@@ -21,6 +21,9 @@ import {
   INSTRUCOES,
   recuperarLetra,
   letraParcial,
+  MODEL_CURTO,
+  modeloRecusou,
+  refroesParciais,
 } from "@/lib/letra-claude";
 
 // COAUTORIA DA LETRA — a pessoa constrói a letra junto, não recebe pronta.
@@ -241,6 +244,131 @@ ${INSTRUCOES[locale].refroes}`;
       estiloSuno: String(p.estilo_suno ?? ""),
       refroes: [refroes[0], refroes[1]],
     };
+  });
+
+// ── ETAPA 1, EM STREAMING: os refrões nascendo (15/12, `espera_viva` B) ──
+//
+// O braço B da espera mostrava vídeo e barra, mas não a coisa em si. Aqui os
+// dois refrões aparecem enquanto o modelo escreve. MESMO prompt, mesmo modelo
+// barato, mesma cobrança de uso e mesmo registro de custo de `gerarRefroes`.
+//
+// O que NÃO vem junto é a insistência por recusa (`pedirInsistindo`): ela
+// precisa da resposta inteira. Recusa, erro ou JSON sem dois refrões viram
+// `{erro}` e o cliente cai no `gerarRefroes` de sempre, que insiste. Custo da
+// queda: uma chamada barata a mais, só nesses casos.
+//
+// Canal igual ao da letra: uma linha de JSON por vez, `{"refroes":[...]}` com
+// o texto até ali (são 8 linhas no total, mandar inteiro é barato) e um
+// `{"final":{...}}` no fim.
+export const gerarRefroesStream = createServerFn({ method: "POST" })
+  .validator((data: { sessionId: string; respostas: Record<string, unknown>; locale?: string }) => data)
+  .handler(async ({ data }) => {
+    exigirTamanho(data.respostas, MAX_RESPOSTAS, "respostas");
+    const locale = normalizarLocale(data.locale);
+    const [, nomeCantado, pais] = await Promise.all([
+      cobrarLetra(data.sessionId),
+      nomeCantadoDaSessao(data.sessionId, data.respostas, locale),
+      paisDaSessao(data.sessionId),
+    ]);
+    const userMsg = `${buildUserMessage(respostasSanitizadas(data.respostas, locale), locale, { nomeCantado })}
+
+${INSTRUCOES[locale].refroes}`;
+
+    const key = process.env.ANTHROPIC_API_KEY;
+    if (!key) throw new Error("ANTHROPIC_API_KEY ausente no servidor");
+
+    const r = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+      body: JSON.stringify({
+        model: MODEL_CURTO,
+        max_tokens: 1500,
+        stream: true,
+        system: [{ type: "text", text: systemDaLetra(locale, pais), cache_control: { type: "ephemeral" } }],
+        messages: [{ role: "user", content: userMsg }],
+      }),
+    });
+    if (!r.ok || !r.body) {
+      throw new Error(`Anthropic ${r.status}: ${(await r.text()).slice(0, 200)}`);
+    }
+
+    const enc = new TextEncoder();
+    const dec = new TextDecoder();
+    const fonte = r.body;
+
+    const stream = new ReadableStream<Uint8Array>({
+      async start(controller) {
+        let bruto = "";
+        let enviado = "";
+        let uso: UsoClaude = {} as UsoClaude;
+        let sobra = "";
+        const leitor = fonte.getReader();
+        try {
+          for (;;) {
+            const { done, value } = await leitor.read();
+            if (done) break;
+            sobra += dec.decode(value, { stream: true });
+            const linhas = sobra.split("\n");
+            sobra = linhas.pop() ?? "";
+            for (const linha of linhas) {
+              if (!linha.startsWith("data:")) continue;
+              const corpo = linha.slice(5).trim();
+              if (!corpo || corpo === "[DONE]") continue;
+              let ev: Record<string, unknown>;
+              try {
+                ev = JSON.parse(corpo);
+              } catch {
+                continue;
+              }
+              if (ev.type === "error") {
+                const e = (ev.error ?? {}) as { type?: string; message?: string };
+                throw new Error(`Anthropic ${e.type ?? "erro"} no stream: ${String(e.message ?? "").slice(0, 120)}`);
+              }
+              const delta = (ev.delta ?? {}) as { text?: string };
+              if (typeof delta.text === "string") bruto += delta.text;
+              const u = (ev.usage ?? (ev.message as { usage?: UsoClaude } | undefined)?.usage) as
+                | UsoClaude
+                | undefined;
+              if (u) uso = { ...uso, ...u };
+
+              const agora = refroesParciais(bruto);
+              const chave = agora.join("\u0000");
+              if (agora.length && chave !== enviado) {
+                controller.enqueue(enc.encode(JSON.stringify({ refroes: agora }) + "\n"));
+                enviado = chave;
+              }
+            }
+          }
+
+          // Custo antes de decidir: a chamada foi paga mesmo se cair no caminho antigo.
+          void quizIdParaCusto(data.sessionId).then((quizResponseId) =>
+            registrarCustoLetra({ quizResponseId, modelo: MODEL_CURTO, uso }),
+          );
+
+          if (modeloRecusou(bruto)) throw new Error("modelo recusou a história no stream");
+          const p = extrairJson<{ titulo?: string; estilo_suno?: string; refroes?: string[] }>(bruto);
+          const refroes = (p.refroes ?? []).map((s) => String(s).trim()).filter(Boolean);
+          if (refroes.length < 2) throw new Error("modelo não devolveu dois refrões");
+          const final: RefroesGerados = {
+            titulo: String(p.titulo ?? (locale === "en" ? "Your song" : locale === "es" ? "Tu canción" : "Sua música")),
+            estiloSuno: String(p.estilo_suno ?? ""),
+            refroes: [refroes[0], refroes[1]],
+          };
+          controller.enqueue(enc.encode(JSON.stringify({ final }) + "\n"));
+        } catch (err) {
+          controller.enqueue(
+            enc.encode(JSON.stringify({ erro: err instanceof Error ? err.message : "falhou" }) + "\n"),
+          );
+        } finally {
+          leitor.releaseLock();
+          controller.close();
+        }
+      },
+    });
+
+    return new Response(stream, {
+      headers: { "content-type": "application/x-ndjson; charset=utf-8", "cache-control": "no-store" },
+    });
   });
 
 // ── ETAPA 2: letra inteira a partir do refrão escolhido ──────────

@@ -22,13 +22,13 @@
 // As frases narram o que o modelo faz numa chamada só; nenhuma promete prazo,
 // número ou depoimento.
 //
-// ── POR QUE NÃO HÁ REFRÃO APARECENDO AO VIVO ─────────────────────
+// ── OS REFRÕES APARECEM AO VIVO (15/12) ──────────────────────────
 //
-// `gerarRefroes` é uma chamada sem streaming ao modelo barato, com a
-// insistência em caso de recusa (`pedirInsistindo`), que precisa da resposta
-// inteira pra saber se o modelo recusou. Mostrar o refrão nascendo exigiria
-// outra chamada (com `stream`), outro contrato de saída (linhas parciais em vez
-// de `RefroesGerados`) e ler um array JSON pela metade. Fica fora do teste.
+// No B a chamada dos refrões é transmitida (`gerarRefroesStream`): assim que o
+// primeiro verso chega, os dois refrões tomam o lugar do vídeo e vão sendo
+// escritos na frente da pessoa. Recusa, sobrecarga ou fluxo parado caem no
+// `gerarRefroes` de sempre (que insiste na recusa), com o evento
+// `refroes_stream_falhou`. O A segue sem streaming.
 //
 // ── QUEM ENTRA NA CONTA ──────────────────────────────────────────
 //
