@@ -1,5 +1,12 @@
 import { useEffect, useState } from "react";
-import { carregarExperimentos, salvarExperimento } from "@/lib/admin-experimentos";
+import {
+  carregarEncerramentos,
+  carregarExperimentos,
+  desarquivarExperimento,
+  encerrarExperimento,
+  salvarExperimento,
+  type Encerramentos,
+} from "@/lib/admin-experimentos";
 import { EXPERIMENTOS, type ExperimentoConfig, type Variante } from "@/lib/experimentos";
 import { listaDeTestes, type FiltroTestes } from "@/lib/admin-testes-lista";
 import type { Painel } from "@/lib/admin-dados";
@@ -27,11 +34,19 @@ export function AbaTestes({ resultados }: { resultados: Painel["porExperimento"]
   const [config, setConfig] = useState<ExperimentoConfig[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [filtro, setFiltro] = useState<FiltroTestes>("ativos");
+  const [encerramentos, setEncerramentos] = useState<Encerramentos>({
+    colunasExistem: true,
+    porId: {},
+  });
 
   useEffect(() => {
     carregarExperimentos()
       .then(setConfig)
       .catch((e) => setErro(e instanceof Error ? e.message : String(e)));
+    // À parte: se falhar, só some a área de encerrados.
+    carregarEncerramentos()
+      .then(setEncerramentos)
+      .catch(() => setEncerramentos({ colunasExistem: false, porId: {} }));
   }, []);
 
   if (erro) return <p className="text-sm text-amber-800">Config não carregou: {erro}</p>;
@@ -41,8 +56,10 @@ export function AbaTestes({ resultados }: { resultados: Painel["porExperimento"]
   }
 
   const catalogo = EXPERIMENTOS.map((e) => e.id);
-  const lista = listaDeTestes(config, catalogo, filtro);
-  const nAtivos = config.filter((e) => e.ativo).length;
+  const idsEncerrados = new Set(Object.keys(encerramentos.porId));
+  const lista = listaDeTestes(config, catalogo, filtro, idsEncerrados);
+  const nAtivos = listaDeTestes(config, catalogo, "ativos", idsEncerrados).length;
+  const nEncerrados = listaDeTestes(config, catalogo, "encerrados", idsEncerrados).length;
 
   return (
     <div className="space-y-8">
@@ -50,6 +67,7 @@ export function AbaTestes({ resultados }: { resultados: Painel["porExperimento"]
         {(
           [
             ["ativos", `Só os ativos (${nAtivos})`],
+            ["encerrados", `Encerrados (${nEncerrados})`],
             ["todos", `Todos (${config.length})`],
           ] as const
         ).map(([valor, rotulo]) => (
@@ -69,15 +87,32 @@ export function AbaTestes({ resultados }: { resultados: Painel["porExperimento"]
         ))}
         <span className="text-[var(--tinta-suave)]">Mais recentes primeiro.</span>
       </div>
+      {!encerramentos.colunasExistem && (
+        <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900">
+          A área de encerrados precisa de duas colunas novas no banco (migration
+          20261215000004_experimentos_encerrado). Até rodar o SQL, o botão de encerrar não salva.
+        </p>
+      )}
       {lista.length === 0 && (
-        <p className="text-sm text-[var(--tinta-suave)]">Nenhum teste ativo agora.</p>
+        <p className="text-sm text-[var(--tinta-suave)]">
+          {filtro === "encerrados" ? "Nenhum teste encerrado ainda." : "Nenhum teste ativo agora."}
+        </p>
       )}
       {lista.map((exp) => (
         <CartaoExperimento
           key={exp.id}
           exp={exp}
           resultado={resultados.find((r) => r.id === exp.id)}
+          encerramento={encerramentos.porId[exp.id]}
           aoSalvar={(novo) => setConfig((c) => (c ?? []).map((e) => (e.id === novo.id ? novo : e)))}
+          aoMudarEncerramento={(enc) =>
+            setEncerramentos((atual) => {
+              const porId = { ...atual.porId };
+              if (enc) porId[exp.id] = enc;
+              else delete porId[exp.id];
+              return { ...atual, porId };
+            })
+          }
         />
       ))}
     </div>
@@ -90,11 +125,15 @@ const VERSAO_NOVA: Variante = { nome: "", peso: 1 };
 function CartaoExperimento({
   exp,
   resultado,
+  encerramento,
   aoSalvar,
+  aoMudarEncerramento,
 }: {
   exp: ExperimentoConfig;
   resultado?: Painel["porExperimento"][number];
+  encerramento?: { encerradoEm: string; campea: string };
   aoSalvar: (e: ExperimentoConfig) => void;
+  aoMudarEncerramento: (enc: { encerradoEm: string; campea: string } | null) => void;
 }) {
   const [rascunho, setRascunho] = useState(exp);
   const [salvando, setSalvando] = useState(false);
@@ -170,6 +209,46 @@ function CartaoExperimento({
     setAviso("salvo — vale no site em até 1 minuto");
   }
 
+  // ENCERRAR COM CAMPEÃ. O que cada desfecho faz no site está em
+  // `encerrar-teste.ts`; a confirmação diz isso em português antes do clique.
+  async function encerrar(campea: string, ehControle: boolean) {
+    if (JSON.stringify(rascunho) !== JSON.stringify(exp)) {
+      setAviso("salve ou desfaça as mudanças antes de encerrar");
+      return;
+    }
+    const efeito = ehControle
+      ? `O teste é desligado e todo mundo passa a ver a versão ${campea}, inclusive quem tinha caído nas outras.`
+      : `O teste fica no ar com 100% das visitas e só a versão ${campea} recebe gente nova. Quem já tinha caído em outra versão continua nela até trocar de aparelho.`;
+    if (
+      !window.confirm(
+        `Encerrar ${exp.id} com a versão ${campea} como campeã?\n\n${efeito}\n\nO teste vai pra área de encerrados.`,
+      )
+    )
+      return;
+    setSalvando(true);
+    setAviso(null);
+    const r = await encerrarExperimento({ data: { id: exp.id, campea } });
+    setSalvando(false);
+    if (!r.ok) {
+      setAviso(r.erro ?? "não deu pra encerrar");
+      return;
+    }
+    setRascunho(r.salvo);
+    aoSalvar(r.salvo);
+    aoMudarEncerramento({ encerradoEm: r.encerradoEm, campea: r.campea });
+  }
+
+  async function desarquivar() {
+    setSalvando(true);
+    const r = await desarquivarExperimento({ data: { id: exp.id } });
+    setSalvando(false);
+    if (!r.ok) {
+      setAviso(r.erro ?? "não deu pra tirar dos encerrados");
+      return;
+    }
+    aoMudarEncerramento(null);
+  }
+
   // Método do maior resto, não `Math.round` linha a linha: arredondar cada
   // fatia isoladamente não garante soma 100 (ver o comentário em
   // `percentuais.ts`) — e uma coluna de "%" que não soma 100 numa tela que
@@ -179,6 +258,25 @@ function CartaoExperimento({
 
   return (
     <div className="space-y-5 rounded-2xl border border-[var(--tinta-fraca)]/40 p-5">
+      {encerramento && (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl bg-[var(--tinta-fraca)]/15 px-3 py-2 text-sm">
+          <span>
+            Encerrado em{" "}
+            {new Date(encerramento.encerradoEm).toLocaleDateString("pt-BR", {
+              timeZone: "America/Sao_Paulo",
+            })}{" "}
+            · campeã: <strong>{encerramento.campea}</strong>
+          </span>
+          <button
+            type="button"
+            disabled={salvando}
+            onClick={desarquivar}
+            className="text-xs text-[var(--tinta-suave)] underline"
+          >
+            tirar dos encerrados
+          </button>
+        </div>
+      )}
       {/* faixa 1: os botões */}
       <div className="flex flex-wrap items-center gap-3">
         <span className="font-medium">{exp.id}</span>
@@ -248,10 +346,10 @@ function CartaoExperimento({
         </p>
       )}
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[720px] text-sm">
+        <table className="w-full min-w-[920px] text-sm">
           <thead className="text-[11px] uppercase tracking-wider text-[var(--tinta-suave)]">
             <tr>
-              {["Versão", "Peso", "%", "Texto", "Valor", "Âncora", "Checkout"].map((c) => (
+              {["Versão", "Peso", "%", "Texto", "Valor", "Âncora", "Checkout", ""].map((c) => (
                 <th key={c} className="px-2 py-2 text-left font-medium">
                   {c}
                 </th>
@@ -297,6 +395,22 @@ function CartaoExperimento({
                     />
                   </td>
                 ))}
+                <td className="px-2 py-1.5">
+                  {!encerramento && v.nome && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={salvando}
+                      className="whitespace-nowrap"
+                      onClick={() => encerrar(v.nome, i === 0)}
+                    >
+                      Definir como campeã e encerrar
+                    </Button>
+                  )}
+                  {encerramento?.campea === v.nome && (
+                    <span className="text-xs font-medium text-[var(--acento)]">campeã</span>
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>

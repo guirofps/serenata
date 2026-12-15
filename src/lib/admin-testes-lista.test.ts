@@ -16,7 +16,7 @@ describe("listaDeTestes", () => {
   ];
 
   it("só ativos, do mais novo pro mais antigo; fora do catálogo vai pro fim", () => {
-    expect(listaDeTestes(config, catalogo, "ativos").map((e) => e.id)).toEqual([
+    expect(listaDeTestes(config, catalogo, "ativos", new Set()).map((e) => e.id)).toEqual([
       "quiz_toque",
       "roleta_checkout",
       "fluxo",
@@ -25,7 +25,7 @@ describe("listaDeTestes", () => {
   });
 
   it("todos, na mesma ordem", () => {
-    expect(listaDeTestes(config, catalogo, "todos").map((e) => e.id)).toEqual([
+    expect(listaDeTestes(config, catalogo, "todos", new Set()).map((e) => e.id)).toEqual([
       "video_agora",
       "quiz_toque",
       "roleta_checkout",
@@ -35,9 +35,22 @@ describe("listaDeTestes", () => {
     ]);
   });
 
+  it("encerrado sai dos ativos (mesmo com a campeã no ar) e vai pros encerrados", () => {
+    const enc = new Set(["roleta_checkout", "preco"]);
+    expect(listaDeTestes(config, catalogo, "ativos", enc).map((e) => e.id)).toEqual([
+      "quiz_toque",
+      "fluxo",
+      "bump_quadro",
+    ]);
+    expect(listaDeTestes(config, catalogo, "encerrados", enc).map((e) => e.id)).toEqual([
+      "roleta_checkout",
+      "preco",
+    ]);
+  });
+
   it("não mexe na lista recebida", () => {
     const copia = [...config];
-    listaDeTestes(config, catalogo, "todos");
+    listaDeTestes(config, catalogo, "todos", new Set());
     expect(config).toEqual(copia);
   });
 });

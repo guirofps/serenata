@@ -1,6 +1,7 @@
 import { inngest } from "../client.js";
 import { createClient } from "@supabase/supabase-js";
 import { avisarDonos } from "../../src/lib/avisar-donos.js";
+import { controlePromovido } from "../../src/lib/controle-promovido.js";
 
 // O EXPERIMENTO QUE DERRUBA A VENDA, DESLIGADO SEM NINGUÉM OLHANDO.
 //
@@ -57,7 +58,26 @@ const Z_CORTE = -2.5; // o braço testado convertendo pior que o controle
 //    conta as sessões de todo país. Fora do país do teste o braço não muda
 //    nada, então a diferença é acaso. Teste de preço de país novo
 //    (`Mercado.teste`) entra aqui também.
-const POS_COMPRA = new Set(["preco_co", "preco_mx", "outra_musica_24h", "video_fotos_ja", "obrigado_direto", "folha_pix", "pix_reabre", "aviso_recusa", "oxxo_mx", "spei_destaque", "documento_depois", "local_primeiro", "pix_volte", "cartao_dlocal", "sotaque_latam", "curp_depois", "roleta_checkout", "video_agora"]);
+const POS_COMPRA = new Set([
+  "preco_co",
+  "preco_mx",
+  "outra_musica_24h",
+  "video_fotos_ja",
+  "obrigado_direto",
+  "folha_pix",
+  "pix_reabre",
+  "aviso_recusa",
+  "oxxo_mx",
+  "spei_destaque",
+  "documento_depois",
+  "local_primeiro",
+  "pix_volte",
+  "cartao_dlocal",
+  "sotaque_latam",
+  "curp_depois",
+  "roleta_checkout",
+  "video_agora",
+]);
 
 type Ev = { session_id: string; event_name: string; event_data: Record<string, unknown> | null };
 
@@ -91,7 +111,10 @@ export const vigiaExperimento = inngest.createFunction(
 
     const ligados = await step.run("experimentos-ligados", async () => {
       const { data } = await db.from("experimentos").select("id, variantes").eq("ativo", true);
-      return (data ?? []) as Array<{ id: string; variantes: Array<{ nome?: string }> }>;
+      return (data ?? []) as Array<{
+        id: string;
+        variantes: Array<{ nome?: string; peso?: number }>;
+      }>;
     });
     if (!ligados.length) return { vigiados: 0 };
 
@@ -124,6 +147,10 @@ export const vigiaExperimento = inngest.createFunction(
     const relatos: string[] = [];
     for (const exp of ligados) {
       if (POS_COMPRA.has(exp.id)) continue; // trava 5
+      // trava 6 (15/12): campeã já promovida pelo painel ("Definir como campeã e
+      // encerrar"). O controle está zerado de propósito; desligar aqui
+      // devolveria o controle pra todo mundo.
+      if (controlePromovido(exp.variantes ?? [])) continue;
       // O controle é o PRIMEIRO da lista, que é como o resto do projeto trata.
       const controle = exp.variantes?.[0]?.nome;
       if (!controle) continue;

@@ -376,7 +376,8 @@ export function decidirSalvamento(
     // SÓ no teste de preço: é o único que lê plano (`variantesComPlano`, em
     // `preco.ts`). Os testes de tela têm versões só com nome e peso, e esta
     // trava barrava ligar qualquer um deles pelo painel (23/10).
-    const incompleta = entrada.id === EXP_PRECO ? novas.find((v) => !planoProntoParaAtivar(v.plano)) : undefined;
+    const incompleta =
+      entrada.id === EXP_PRECO ? novas.find((v) => !planoProntoParaAtivar(v.plano)) : undefined;
     if (incompleta) {
       return { ok: false, erro: `a versão ${incompleta.nome} está sem preço ou link válido` };
     }
@@ -517,4 +518,124 @@ export const salvarExperimento = createServerFn({ method: "POST" })
         variantes: decisao.variantes,
       },
     };
+  });
+
+// ── ENCERRAR COM CAMPEÃ (15/12) ──────────────────────────────────
+//
+// As colunas `encerrado_em` e `campea` são lidas SÓ aqui, à parte da config
+// do site (`lerConfigFresca`): se a migration ainda não rodou num banco, o
+// painel perde só a área de encerrados, e o site não perde nada.
+
+export type Encerramentos = {
+  colunasExistem: boolean;
+  porId: Record<string, { encerradoEm: string; campea: string }>;
+};
+
+export const carregarEncerramentos = createServerFn({ method: "POST" }).handler(
+  async (): Promise<Encerramentos> => {
+    const { exigirAdmin } = await import("@/lib/admin-auth.server");
+    exigirAdmin();
+    const { data, error } = await supabaseAdmin()
+      .from("experimentos")
+      .select("id, encerrado_em, campea")
+      .not("encerrado_em", "is", null);
+    if (error) {
+      console.error("[experimentos] encerramentos não lidos:", error.message);
+      return { colunasExistem: false, porId: {} };
+    }
+    const porId: Encerramentos["porId"] = {};
+    for (const r of (data ?? []) as Array<{
+      id: string;
+      encerrado_em: string;
+      campea: string | null;
+    }>) {
+      porId[r.id] = { encerradoEm: r.encerrado_em, campea: r.campea ?? "" };
+    }
+    return { colunasExistem: true, porId };
+  },
+);
+
+export type ResultadoEncerrar =
+  | { ok: true; salvo: ExperimentoConfig; encerradoEm: string; campea: string }
+  | { ok: false; erro: string };
+
+export const encerrarExperimento = createServerFn({ method: "POST" })
+  .validator((data: { id: string; campea: string }) => data)
+  .handler(async ({ data }): Promise<ResultadoEncerrar> => {
+    const { exigirAdmin } = await import("@/lib/admin-auth.server");
+    exigirAdmin();
+    if (typeof data?.id !== "string" || typeof data?.campea !== "string") {
+      return { ok: false, erro: "payload em formato inválido" };
+    }
+    const { decidirEncerramento } = await import("@/lib/encerrar-teste");
+    const { invalidarConfig } = await import("@/lib/experimentos-config.server");
+    const db = supabaseAdmin();
+    const { data: linha, error: erroLer } = await db
+      .from("experimentos")
+      .select("ativo, exposicao_pct, nota, variantes")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (erroLer) return { ok: false, erro: erroLer.message };
+
+    const decisao = decidirEncerramento(
+      data.id,
+      linha
+        ? {
+            ativo: Boolean(linha.ativo),
+            exposicaoPct: Number(linha.exposicao_pct ?? 100),
+            variantes: (linha.variantes ?? []) as Variante[],
+          }
+        : null,
+      data.campea,
+    );
+    if (!decisao.ok) return decisao;
+
+    const encerradoEm = new Date().toISOString();
+    const { error } = await db
+      .from("experimentos")
+      .update({
+        ativo: decisao.ativo,
+        exposicao_pct: decisao.exposicaoPct,
+        variantes: decisao.variantes,
+        encerrado_em: encerradoEm,
+        campea: data.campea,
+        atualizado_em: encerradoEm,
+      })
+      .eq("id", data.id);
+    if (error) {
+      const semColuna = /encerrado_em|campea/.test(error.message);
+      return {
+        ok: false,
+        erro: semColuna
+          ? "falta rodar o SQL das colunas de encerramento (migration 20261215000004) neste banco; nada foi mudado"
+          : error.message,
+      };
+    }
+    invalidarConfig();
+    return {
+      ok: true,
+      encerradoEm,
+      campea: data.campea,
+      salvo: {
+        id: data.id,
+        ativo: decisao.ativo,
+        exposicaoPct: decisao.exposicaoPct,
+        nota: String(linha?.nota ?? ""),
+        variantes: decisao.variantes,
+      },
+    };
+  });
+
+/** Tira o cartão da área de encerrados. Não mexe em ativo, exposição nem pesos. */
+export const desarquivarExperimento = createServerFn({ method: "POST" })
+  .validator((data: { id: string }) => data)
+  .handler(async ({ data }): Promise<{ ok: boolean; erro?: string }> => {
+    const { exigirAdmin } = await import("@/lib/admin-auth.server");
+    exigirAdmin();
+    if (typeof data?.id !== "string") return { ok: false, erro: "payload em formato inválido" };
+    const { error } = await supabaseAdmin()
+      .from("experimentos")
+      .update({ encerrado_em: null, campea: null })
+      .eq("id", data.id);
+    return error ? { ok: false, erro: error.message } : { ok: true };
   });
