@@ -6,6 +6,7 @@ import { type Locale } from "@/lib/i18n";
 import { t as textos } from "@/lib/textos";
 import { trackEvent, trackEventOnce } from "@/lib/track";
 import { rotuloDaSecao } from "@/lib/karaoke-linhas";
+import { rotuloSecao } from "@/lib/secoes-letra";
 import { familiaDoNavegador } from "@/lib/familia-navegador";
 import { varianteDe } from "@/lib/experimentos";
 import { EXP_OUVIR_DE_NOVO, ouvirDeNovoLigado } from "@/lib/ouvir-de-novo";
@@ -549,7 +550,7 @@ export function MusicaKaraoke({
                     key={i}
                     className="pt-3 text-[11px] uppercase tracking-widest text-muted-foreground/60"
                   >
-                    {rotuloDaSecao(linha.trim())}
+                    {rotuloSecao(linha.trim(), locale)}
                   </p>
                 ) : (
                   <p key={i} className="text-[15px] leading-relaxed">
@@ -564,7 +565,7 @@ export function MusicaKaraoke({
               key={i}
               className="pt-3 text-[11px] uppercase tracking-widest text-muted-foreground/60"
             >
-              {l.texto}
+              {rotuloSecao(l.texto, locale)}
             </p>
           ) : (
             <p key={i} className="text-[15px] leading-relaxed">

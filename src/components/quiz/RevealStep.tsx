@@ -29,6 +29,7 @@ import { varianteDe, variantesAtuais, FORA } from "@/lib/experimentos";
 import { ehBallad } from "@/lib/marca-identidade";
 import { EXP_ESPERA_VIVA, entraNaEsperaViva, esperaVivaLigada } from "@/lib/espera-viva";
 import { EsperaViva } from "@/components/quiz/EsperaViva";
+import { LetraAoVivo } from "@/components/quiz/LetraAoVivo";
 import { faltouHistoria } from "@/lib/erro-historia";
 import { chaveDosRefroes, pegarRefroesAdiantados } from "@/lib/letra-na-revisao";
 
@@ -556,13 +557,7 @@ export function RevealStep({ locale = "pt" }: { locale?: Locale }) {
             espera saem: quem ja esta lendo a propria letra nao precisa de
             nada dizendo que ela esta sendo escrita. */}
         {fase.parcial ? (
-          <div className="w-full max-w-md text-left">
-            <p className="mb-3 text-center text-sm text-muted-foreground">{msg}</p>
-            <p className="whitespace-pre-wrap font-serif text-[17px] leading-relaxed text-foreground">
-              {fase.parcial}
-              <span className="ml-0.5 inline-block h-[1.1em] w-[2px] translate-y-[3px] animate-pulse bg-primary align-middle" />
-            </p>
-          </div>
+          <LetraAoVivo texto={fase.parcial} titulo={msg} locale={locale} />
         ) : (
           <>
             <PreviaPresente nome={respostas.nome as string | undefined} locale={locale} />

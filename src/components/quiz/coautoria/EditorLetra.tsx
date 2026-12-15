@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { type Locale } from "@/lib/i18n";
 import { t } from "@/lib/textos";
 import { ehArgentina } from "@/lib/mercado-es";
+import { letraParaIA, letraParaPessoa } from "@/lib/secoes-letra";
 
 // Editor da letra — a segunda etapa da coautoria.
 //
@@ -66,7 +67,12 @@ export function EditorLetra({
           jaMelhorada: "Já melhorada",
           melhorar: "Melhorar com IA",
         };
-  const [letra, setLetra] = useState(letraInicial);
+  // A caixa mostra as seções traduzidas ("[Refrão]", não "[Chorus]"); o que
+  // sai daqui (finalizar e "Melhorar com IA") volta pro inglês do gerador.
+  // Ver `secoes-letra.ts`.
+  const [letra, setLetra] = useState(() => letraParaPessoa(letraInicial, locale));
+  const [baseIA, setBaseIA] = useState(letraInicial);
+  const paraIA = (l: string) => letraParaIA(l, baseIA, locale);
   const [aprimorando, setAprimorando] = useState(false);
   const [jaAprimorou, setJaAprimorou] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -101,8 +107,9 @@ export function EditorLetra({
     try {
       // O idioma vai junto (auditoria 30/09): sem ele o espanhol era aprimorado
       // com instrução em português, e o modelo podia traduzir a letra.
-      const r = await aprimorarLetra({ data: { sessionId: getOrCreateSessionId(), letra, locale } });
-      setLetra(r.letra);
+      const r = await aprimorarLetra({ data: { sessionId: getOrCreateSessionId(), letra: paraIA(letra), locale } });
+      setBaseIA(r.letra);
+      setLetra(letraParaPessoa(r.letra, locale));
       setJaAprimorou(true);
       trackEventOnce("letra_aprimorada", "v1");
     } catch (err) {
@@ -205,7 +212,7 @@ export function EditorLetra({
           size="lg"
           className="w-full"
           disabled={ocupado || !letra.trim()}
-          onClick={() => aoFinalizar(letra)}
+          onClick={() => aoFinalizar(paraIA(letra))}
         >
           {finalizando ? (
             <>
