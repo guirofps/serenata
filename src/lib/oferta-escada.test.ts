@@ -9,14 +9,14 @@ import {
 import { BUMPS, itemDaReferencia, oQueLeva, referenciaComItem, valorComItem } from "./bump";
 
 describe("oferta_escada", () => {
-  it("só o B do português da Serenata vê a escada", () => {
+  it("só o B vê a escada: pt na Serenata, en e es na Ballad (15/12)", () => {
     expect(escadaLigada("B", "pt", false)).toBe(true);
     expect(escadaLigada("B2", "pt", false)).toBe(true); // renomear não desliga em silêncio
     expect(escadaLigada("A", "pt", false)).toBe(false);
     expect(escadaLigada("fora", "pt", false)).toBe(false);
     expect(escadaLigada(null, "pt", false)).toBe(false);
     expect(escadaLigada("B", "es", false)).toBe(false);
-    expect(escadaLigada("B", "en", true)).toBe(false);
+    expect(escadaLigada("B", "en", true)).toBe(true);
     expect(escadaLigada("B", "pt", true)).toBe(false);
   });
 

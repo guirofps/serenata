@@ -1,5 +1,5 @@
 import { reaisDeCentavos } from "@/lib/indicacao";
-import { TEXTO_PLANO, type DegrauEscada, type PlanoEscada } from "@/lib/oferta-escada";
+import { TEXTO_PLANO, type DegrauEscada, type PlanoEscada, type TextoPlano } from "@/lib/oferta-escada";
 
 /**
  * A ESCADA DE TRÊS PLANOS (teste `oferta_escada`, braço B; desenho aprovado:
@@ -13,15 +13,22 @@ export function EscadaDePlanos({
   degraus,
   escolhido,
   aoEscolher,
+  formatar = reaisDeCentavos,
+  textos = TEXTO_PLANO,
+  rotulo = "Escolha o seu presente",
 }: {
   degraus: DegrauEscada[];
   escolhido: PlanoEscada;
   aoEscolher: (p: PlanoEscada) => void;
+  /** A Ballad (15/12) passa a moeda do país; a Serenata, real. */
+  formatar?: (valor: number) => string;
+  textos?: Partial<Record<PlanoEscada, TextoPlano>>;
+  rotulo?: string;
 }) {
   return (
-    <div className="space-y-2.5 text-left" role="group" aria-label="Escolha o seu presente">
+    <div className="space-y-2.5 text-left" role="group" aria-label={rotulo}>
       {degraus.map((d) => {
-        const t = TEXTO_PLANO[d.plano];
+        const t = textos[d.plano] ?? TEXTO_PLANO[d.plano];
         const ativo = d.plano === escolhido;
         return (
           <button
@@ -53,10 +60,10 @@ export function EscadaDePlanos({
             <span className="text-right whitespace-nowrap">
               {d.deCentavos && (
                 <span className="block text-[11px] text-muted-foreground line-through">
-                  {reaisDeCentavos(d.deCentavos)}
+                  {formatar(d.deCentavos)}
                 </span>
               )}
-              <span className="font-display text-lg font-semibold">{reaisDeCentavos(d.porCentavos)}</span>
+              <span className="font-display text-lg font-semibold">{formatar(d.porCentavos)}</span>
             </span>
           </button>
         );

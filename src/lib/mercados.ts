@@ -69,7 +69,8 @@ export type Mercado = {
 //
 // `900` (15/12): o vídeo na página de obrigado do teste `video_agora`, US$ 9
 // contra os US$ 12 de sempre (Ralph), no preço de loja de cada país, ~25% a
-// menos que o vídeo de lá.
+// menos que o vídeo de lá. `800` (15/12): o vídeo DENTRO do combo da escada
+// (`oferta_escada`, música + vídeo US$ 27), somado à música no caixa.
 //
 // Colômbia, Chile e Peru perto do México em reais (R$ 54 a 68 a música), preço
 // de loja do país. A Espanha é o MESMO número dos EUA, em euro. O câmbio
@@ -92,7 +93,7 @@ const MX: Mercado = {
   moeda: "mxn",
   decimais: 2,
   porDolar: 18.4,
-  precos: { 1900: 19900, 4900: 54900, 1200: 12900, 1400: 14900, 900: 9900 },
+  precos: { 1900: 19900, 4900: 54900, 1200: 12900, 1400: 14900, 900: 9900, 800: 8900 },
   localeStripe: "es-419",
   conteudo: "mexico",
   tagIdioma: "es-MX",
@@ -152,7 +153,7 @@ const AR: Mercado = {
   decimais: 2,
   porDolar: 1550,
   // $15.990 / $39.990 / $9.990 / $11.990, em centavos.
-  precos: { 1900: 1599000, 4900: 3999000, 1200: 999000, 1400: 1199000, 900: 749000 },
+  precos: { 1900: 1599000, 4900: 3999000, 1200: 999000, 1400: 1199000, 900: 749000, 800: 699000 },
   localeStripe: "es-419",
   conteudo: "argentina",
   tagIdioma: "es-AR",
@@ -179,7 +180,7 @@ export const MERCADOS: Readonly<Record<Pais, Mercado>> = {
     porDolar: 0.9,
     // O MESMO NÚMERO DOS EUA, em euro: €19 a música, €49 a âncora, €12 o vídeo,
     // €14 a extra. IVA incluído.
-    precos: { 1900: 1900, 4900: 4900, 1200: 1200, 1400: 1400, 900: 900 },
+    precos: { 1900: 1900, 4900: 4900, 1200: 1200, 1400: 1400, 900: 900, 800: 800 },
     localeStripe: "es",
     conteudo: "espanha",
     tagIdioma: "es-ES",
@@ -191,7 +192,7 @@ export const MERCADOS: Readonly<Record<Pais, Mercado>> = {
     decimais: 2,
     porDolar: 3400,
     // $39.900 / $99.900 / $25.900 / $29.900, em centavos (o Stripe quer 2 casas).
-    precos: { 1900: 3990000, 4900: 9990000, 1200: 2590000, 1400: 2990000, 900: 1990000 },
+    precos: { 1900: 3990000, 4900: 9990000, 1200: 2590000, 1400: 2990000, 900: 1990000, 800: 1790000 },
     localeStripe: "es-419",
     conteudo: "latam",
     tagIdioma: "es-CO",
@@ -214,7 +215,7 @@ export const MERCADOS: Readonly<Record<Pais, Mercado>> = {
     decimais: 0,
     porDolar: 1060,
     // $9.990 / $24.990 / $6.490 / $7.490. Sem decimal: o número é o peso.
-    precos: { 1900: 9990, 4900: 24990, 1200: 6490, 1400: 7490, 900: 4990 },
+    precos: { 1900: 9990, 4900: 24990, 1200: 6490, 1400: 7490, 900: 4990, 800: 4490 },
     localeStripe: "es-419",
     conteudo: "latam",
     tagIdioma: "es-CL",
@@ -226,7 +227,7 @@ export const MERCADOS: Readonly<Record<Pais, Mercado>> = {
     decimais: 2,
     porDolar: 3.45,
     // S/ 39 / 99 / 25 / 29.
-    precos: { 1900: 3900, 4900: 9900, 1200: 2500, 1400: 2900, 900: 1900 },
+    precos: { 1900: 3900, 4900: 9900, 1200: 2500, 1400: 2900, 900: 1900, 800: 1700 },
     localeStripe: "es-419",
     conteudo: "latam",
     tagIdioma: "es-PE",

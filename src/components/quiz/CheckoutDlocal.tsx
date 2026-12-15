@@ -61,6 +61,7 @@ export function CheckoutDlocal({
   textoComo,
   aoTrocar,
   cupom,
+  item,
 }: {
   pais: PaisDocumento;
   aoVoltar: () => void;
@@ -75,6 +76,8 @@ export function CheckoutDlocal({
   aoTrocar?: () => void;
   /** O cupom da roleta, quando ela foi aplicada. */
   cupom?: string;
+  /** O plano "música + vídeo" da escada (`oferta_escada`). O servidor soma. */
+  item?: string;
 }) {
   const T = pais === "AR" ? T_AR : T_TU;
   const [erro, setErro] = useState(false);
@@ -147,6 +150,7 @@ export function CheckoutDlocal({
         sessionId: getOrCreateSessionId(),
         bracoLocal: bracoLocalParaEnviar(),
         cupom,
+        ...(item ? { item } : {}),
         ...dados,
         ...(metodo ? { metodo } : {}),
         ...(dados.documento ? {} : { semDocumento: true }),

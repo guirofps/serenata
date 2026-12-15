@@ -7,6 +7,7 @@ import { paisDaRequisicao } from "@/lib/pais-requisicao.server";
 import { marcarMoedaDoPedido } from "@/lib/pais-quiz";
 import { marcarCupomDoPedido } from "@/lib/cupom-pedido";
 import { valorLocalDaSessao, urlDoSite } from "@/lib/stripe-checkout";
+import { itemDaEscadaBallad } from "@/lib/oferta-escada";
 import { nomeCompletoValido } from "@/lib/documento-mx";
 import { paisTemDocumento, validarDocumento } from "@/lib/documento-pais";
 import { fichaServeAoVoltar, metodoDlocalValido, tipoPagamentoDlocal } from "@/lib/spei-destaque";
@@ -39,8 +40,10 @@ export type ResultadoCheckoutDlocal =
   | { ok: false; erro: "sem-musica" | "ja-pago" | "indisponivel" | "falhou" | "documento" };
 
 export const criarCheckoutDlocal = createServerFn({ method: "POST" })
-  .validator((data: { sessionId: string; nome?: string; documento?: string; metodo?: string; semDocumento?: boolean; bracoLocal?: string; cupom?: string }) => ({
+  .validator((data: { sessionId: string; nome?: string; documento?: string; metodo?: string; semDocumento?: boolean; bracoLocal?: string; cupom?: string; item?: string }) => ({
     sessionId: String(data?.sessionId ?? "").slice(0, 100),
+    // Teste `oferta_escada` (15/12): só o item da escada passa.
+    item: itemDaEscadaBallad(data?.item) ?? undefined,
     // Teste de preço do país (`preco_co`, 12/11): o braço que a folha mostra.
     // Não é o valor: o servidor confere o braço e tira o número da tabela
     // (`valorLocalDaSessao`).
@@ -102,12 +105,13 @@ export const criarCheckoutDlocal = createServerFn({ method: "POST" })
       .limit(1);
     if (jaPago?.length) return { ok: false, erro: "ja-pago" };
 
-    const { valorLocal: valorMxn, valorDoPedido, bracoPreco, cupom } = await valorLocalDaSessao(
+    const { valorLocal: valorMxn, valorDoPedido, bracoPreco, cupom, bumpVideo } = await valorLocalDaSessao(
       db,
       quiz.attribution,
       mercado,
       data.bracoLocal,
       data.cupom,
+      data.item,
     );
 
     // REABRIR A FOLHA NÃO CRIA OUTRA FICHA: a pendente deste quiz, do mesmo
@@ -225,6 +229,8 @@ export const criarCheckoutDlocal = createServerFn({ method: "POST" })
         // aqui, a página da dLocal com a ficha do OXXO.
         pix_url: p.redirect_url,
         pix_expira: new Date(Date.now() + VALIDADE_DIAS * 86400e3).toISOString(),
+        // O combo da escada (`oferta_escada`): no insert, ver `stripe-checkout.ts`.
+        ...(bumpVideo ? { bump_video: true } : {}),
       });
       if (error) throw new Error(error.message);
       await marcarSeVeioDeEmail(db, `dlocalgo:${p.id}`);
@@ -239,6 +245,7 @@ export const criarCheckoutDlocal = createServerFn({ method: "POST" })
           valor_mxn: valorMxn,
           ...(bracoPreco ? { braco_preco: bracoPreco } : {}),
           ...(cupom ? { cupom } : {}),
+          ...(bumpVideo ? { item: "video_escada" } : {}),
         },
       });
       return { ok: true, url: p.redirect_url, pagamentoId: p.id };

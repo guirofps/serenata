@@ -33,13 +33,15 @@ import {
   itemDoPlano,
   planosDaEscada,
   podeVerEscada,
+  degrausDaEscadaBallad,
+  TEXTO_PLANO_BALLAD,
   type PlanoEscada,
 } from "@/lib/oferta-escada";
 import { BUMPS, type ItemBump } from "@/lib/bump";
 import { paisDaTela, valorDoCheckout } from "@/lib/valor-conversao";
 import { bracoLocalDaTela } from "@/lib/preco-local-tela";
 import { ehArgentina, paisAtual } from "@/lib/mercado-es";
-import { mercadoDoPais } from "@/lib/mercados";
+import { formatarNaMoeda, mercadoDoPais } from "@/lib/mercados";
 import { ehBallad } from "@/lib/marca-identidade";
 import { EXP_BLACK_FRIDAY, seloBlackFriday } from "@/lib/black-friday";
 import { SeloBlackFriday } from "@/components/quiz/SeloBlackFriday";
@@ -781,16 +783,30 @@ export function TelaOferta({ aoVoltar, locale = "pt" }: { aoVoltar: () => void; 
   // por cima. Lido uma vez por montagem: a tela não troca de braço no meio.
   const [bracoEscada] = useState(() => varianteDe(EXP_ESCADA));
   const [planoEscada, setPlanoEscada] = useState<PlanoEscada>(PLANO_PADRAO);
+  // Ballad desde 15/12: en e es, dois planos, na moeda do país (`oferta-escada.ts`).
+  const escadaBallad = ehBallad() && (locale === "en" || locale === "es");
   const podeEscada =
-    locale === "pt" &&
-    !ehBallad() &&
+    (escadaBallad || (locale === "pt" && !ehBallad())) &&
     podeVerEscada({
       temCupom: Boolean(descontado) && cupom !== ROLETA10,
       temConvite: comConvite,
       temCredito: Boolean(credito),
     });
   const escadaNaTela = podeEscada && escadaLigada(bracoEscada, locale, ehBallad());
-  const degrausEscada = escadaNaTela ? planosDaEscada(baseDaPessoaC) : [];
+  const mercadoEscada = escadaNaTela && escadaBallad ? mercadoDoPais(paisDaTela()) : null;
+  const degrausEscada = !escadaNaTela
+    ? []
+    : mercadoEscada
+      ? degrausDaEscadaBallad(mercadoEscada, baseDaPessoaC, bracoLocalDaTela(), pctRoleta || undefined).map((d) => ({
+          plano: d.plano,
+          item: d.item,
+          porCentavos: d.porLocal,
+          deCentavos: d.deLocal,
+        }))
+      : planosDaEscada(baseDaPessoaC);
+  const formatarEscada = (n: number) => (mercadoEscada ? formatarNaMoeda(mercadoEscada, n) : reaisDeCentavos(n));
+  // O plano da escada que foi pro caixa da Ballad (o Stripe e a dLocal somam).
+  const [itemStripe, setItemStripe] = useState<string | null>(null);
   const degrauEscolhido = degrausEscada.find((d) => d.plano === planoEscada) ?? null;
   useEffect(() => {
     if (!podeEscada) return;
@@ -1248,6 +1264,10 @@ export function TelaOferta({ aoVoltar, locale = "pt" }: { aoVoltar: () => void; 
     // espanhol do `/es` (hispanos dos EUA): o gateway é do PAÍS, não do idioma.
     if (locale === "en" || ehBallad()) {
       trackEvent("stripe_checkout_pediu", { valor: valorCheckout });
+      // TESTE `oferta_escada` (15/12): o plano vai pro caixa; o servidor soma.
+      const itemB = escadaNaTela && escadaBallad ? (degrauEscolhido?.item ?? null) : null;
+      if (escadaNaTela && escadaBallad) trackEvent("oferta_escada_plano", { plano: planoEscada, braco: bracoEscada });
+      setItemStripe(itemB);
       // TESTE `roleta_checkout` (11/12). Aqui a roleta vem ANTES da folha: a
       // folha cria a cobrança ao montar (ver `roleta.ts`).
       if (
@@ -1408,6 +1428,15 @@ export function TelaOferta({ aoVoltar, locale = "pt" }: { aoVoltar: () => void; 
           precoTexto={pagandoComStripe}
           cupom={pctRoleta ? ROLETA10 : undefined}
           porcento={pctRoleta || undefined}
+          item={itemStripe ?? undefined}
+          precoDoPlano={
+            itemStripe
+              ? (() => {
+                  const d = degrausEscada.find((x) => x.item === itemStripe);
+                  return d ? formatarEscada(d.porCentavos) : undefined;
+                })()
+              : undefined
+          }
           aoFechar={() => setPagandoComStripe(null)}
           aoSemMusica={() => {
             setPagandoComStripe(null);
@@ -1503,6 +1532,9 @@ export function TelaOferta({ aoVoltar, locale = "pt" }: { aoVoltar: () => void; 
               {escadaNaTela ? (
                 <EscadaDePlanos
                   degraus={degrausEscada}
+                  formatar={formatarEscada}
+                  textos={escadaBallad ? TEXTO_PLANO_BALLAD[locale === "es" ? "es" : "en"] : undefined}
+                  rotulo={escadaBallad ? (locale === "es" ? "Elige tu regalo" : "Choose your gift") : undefined}
                   escolhido={planoEscada}
                   aoEscolher={(p) => {
                     setPlanoEscada(p);
@@ -1643,7 +1675,7 @@ export function TelaOferta({ aoVoltar, locale = "pt" }: { aoVoltar: () => void; 
                 : C.creditoCta
               : indo
                 ? C.abrindo
-                : escadaNaTela && degrauEscolhido
+                : escadaNaTela && degrauEscolhido && !escadaBallad
                   ? `Quero o presente de ${nome} · ${reaisDeCentavos(degrauEscolhido.porCentavos)}`
                   : C.cta(nome)}
           </span>
@@ -1763,7 +1795,7 @@ export function TelaOferta({ aoVoltar, locale = "pt" }: { aoVoltar: () => void; 
               </p>
             ) : escadaNaTela && degrauEscolhido ? (
               <p className="font-display text-lg font-semibold leading-tight">
-                {reaisDeCentavos(degrauEscolhido.porCentavos)}
+                {formatarEscada(degrauEscolhido.porCentavos)}
               </p>
             ) : (
               <PrecoCurto

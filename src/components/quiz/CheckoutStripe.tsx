@@ -120,6 +120,8 @@ export function CheckoutStripe({
   locale = "en",
   cupom,
   porcento,
+  item,
+  precoDoPlano,
 }: {
   precoTexto: string;
   aoFechar: () => void;
@@ -130,6 +132,10 @@ export function CheckoutStripe({
   /** O cupom da roleta (`roleta_checkout`) e quanto ele tira. O servidor refaz a conta. */
   cupom?: string;
   porcento?: number;
+  /** Teste `oferta_escada` (15/12): o plano "música + vídeo". O servidor soma. */
+  item?: string;
+  /** O preço do plano já na moeda do país (a escada), no lugar do `NaMoeda`. */
+  precoDoPlano?: string;
 }) {
   // A Argentina em voseo (12/11). O país é o carimbo do servidor, igual ao de baixo.
   const argentina =
@@ -223,7 +229,7 @@ export function CheckoutStripe({
     setClientSecret(null);
     // `bracoLocal`: o braço do teste de preço do país (`preco_co`) que ESTA
     // tela mostra. O servidor confere e tira o número da tabela dele.
-    criarCheckoutStripe({ data: { sessionId: getOrCreateSessionId(), bracoLocal: bracoLocalParaEnviar(), cupom } })
+    criarCheckoutStripe({ data: { sessionId: getOrCreateSessionId(), bracoLocal: bracoLocalParaEnviar(), cupom, ...(item ? { item } : {}) } })
       .then((r) => {
         if (!vivo) return;
         if (r.ok) {
@@ -300,7 +306,9 @@ export function CheckoutStripe({
         </button>
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-muted-foreground/25 sm:hidden" />
         <div className="mb-3 px-2 text-center">
-          <p className="font-display text-lg font-semibold"><NaMoeda texto={precoTexto} porcento={porcento} como={T.titulo} /></p>
+          <p className="font-display text-lg font-semibold">
+            {precoDoPlano ? T.titulo(precoDoPlano) : <NaMoeda texto={precoTexto} porcento={porcento} como={T.titulo} />}
+          </p>
           <p className="mt-1 flex items-center justify-center gap-1.5 text-xs text-emerald-800">
             <ShieldCheck className="h-3.5 w-3.5" /> {T.seguro}
           </p>
@@ -331,6 +339,7 @@ export function CheckoutStripe({
             textoComo={opcaoLocal?.como}
             aoTrocar={localPrimeiro ? () => setMetodo("escolha") : undefined}
             cupom={cupom}
+            item={item}
           />
         ) : cartaoDlocal && paisCartao ? (
           <>
@@ -352,6 +361,7 @@ export function CheckoutStripe({
               precoTexto={precoTexto}
               cupom={cupom}
               porcento={porcento}
+              item={item}
               aoSemMusica={aoSemMusica}
               aoSemCartao={oxxo ? () => (localPrimeiro ? setMetodo("escolha") : setMetodo("oxxo")) : undefined}
             />

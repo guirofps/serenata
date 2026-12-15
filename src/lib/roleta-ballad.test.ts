@@ -102,9 +102,18 @@ describe("o caixa da Ballad com a roleta (`valorLocalDaSessao`)", () => {
 
   it("cobra o desconto no braço da folha, grava o código, e ignora cupom que não é o da roleta", async () => {
     const { valorLocalDaSessao } = await import("./stripe-checkout");
-    expect(await valorLocalDaSessao(db, null, MERCADOS.US, undefined, "roleta10")).toEqual({ valorLocal: 1710, valorDoPedido: 1710, bracoPreco: null, cupom: ROLETA10 });
-    expect(await valorLocalDaSessao(db, null, MERCADOS.MX, "B", ROLETA10)).toEqual({ valorLocal: 13400, valorDoPedido: 728, bracoPreco: "B", cupom: ROLETA10 });
-    expect(await valorLocalDaSessao(db, null, MERCADOS.MX, "A", undefined)).toEqual({ valorLocal: 19900, valorDoPedido: 1082, bracoPreco: "A", cupom: null });
+    expect(await valorLocalDaSessao(db, null, MERCADOS.US, undefined, "roleta10")).toMatchObject({ valorLocal: 1710, valorDoPedido: 1710, bracoPreco: null, cupom: ROLETA10 });
+    expect(await valorLocalDaSessao(db, null, MERCADOS.MX, "B", ROLETA10)).toMatchObject({ valorLocal: 13400, valorDoPedido: 728, bracoPreco: "B", cupom: ROLETA10 });
+    expect(await valorLocalDaSessao(db, null, MERCADOS.MX, "A", undefined)).toMatchObject({ valorLocal: 19900, valorDoPedido: 1082, bracoPreco: "A", cupom: null });
+    // A escada (15/12): o vídeo do combo soma por cima da música com a roleta.
+    expect(await valorLocalDaSessao(db, null, MERCADOS.US, undefined, ROLETA10, "video_escada")).toMatchObject({
+      valorLocal: 1710 + 800,
+      valorDoPedido: 2510,
+      musicaLocal: 1710,
+      itemLocal: 800,
+      bumpVideo: true,
+    });
+    expect((await valorLocalDaSessao(db, null, MERCADOS.US, undefined, undefined, "quadro")).bumpVideo).toBe(false);
     for (const c of [MUSICA10, METADE, "SRN27", "x"]) {
       expect((await valorLocalDaSessao(db, null, MERCADOS.US, undefined, c)).valorLocal, c).toBe(1900);
     }

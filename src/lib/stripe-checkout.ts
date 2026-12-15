@@ -5,7 +5,7 @@ import { MOEDA } from "@/lib/i18n";
 import { MARCA_ATIVA } from "@/lib/marca-identidade";
 import { stripeApi, confirmarSessaoStripe, ErroStripe } from "../../api/lib/stripe";
 import { marcarSeVeioDeEmail } from "@/lib/toque-email.server";
-import { localeStripeDe, mercadoDoPais, type Mercado } from "@/lib/mercados";
+import { localeStripeDe, mercadoDoPais, usdDe, type Mercado } from "@/lib/mercados";
 import { CONTROLE_LOCAL, bracoLocalCobravel, bracoPedido, testeLocalLigado, valorLocalDoBraco } from "@/lib/preco-local";
 import { paisDaRequisicao } from "@/lib/pais-requisicao.server";
 import { marcarMoedaDoPedido } from "@/lib/pais-quiz";
@@ -13,6 +13,7 @@ import { impressaoDoCorpo } from "@/lib/impressao-corpo";
 import { contaStripeDoQuiz } from "@/lib/stripe-conta";
 import { porcentoDaRoleta } from "@/lib/cupom";
 import { marcarCupomDoPedido } from "@/lib/cupom-pedido";
+import { comItemDaEscada, itemDaEscadaBallad } from "@/lib/oferta-escada";
 import { chaveDepoisDaMorta, decidirSessao } from "@/lib/stripe-sessao-viva";
 
 // O CHECKOUT DA BALLAD GIFT, do lado do servidor.
@@ -58,11 +59,36 @@ export async function valorLocalDaSessao(
   bracoEnviado?: unknown,
   /** O cupom da folha. Só o da roleta (11/12) desconta; o resto é ignorado. */
   cupom?: string | null,
-): Promise<{ valorLocal: number; valorDoPedido: number; bracoPreco: string | null; cupom: string | null }> {
+  /**
+   * O plano da escada (`oferta_escada`, 15/12): só `video_escada` soma o vídeo
+   * por cima da música (com o desconto da roleta só na música). O servidor não
+   * confere o braço, como na Serenata: quem forçar leva o combo pelo catálogo.
+   */
+  item?: unknown,
+): Promise<{
+  valorLocal: number;
+  valorDoPedido: number;
+  bracoPreco: string | null;
+  cupom: string | null;
+  musicaLocal: number;
+  itemLocal: number;
+  bumpVideo: boolean;
+}> {
   const centavos = await valorCentavosDaSessao(db, attribution);
   const porcento = porcentoDaRoleta(cupom);
   const aplicado = porcento ? String(cupom).trim().toUpperCase() : null;
-  if (!mercado.teste) return { ...valorLocalDoBraco(mercado, centavos, null, porcento), bracoPreco: null, cupom: aplicado };
+  const comItem = (musica: { valorLocal: number }) => {
+    const total = comItemDaEscada(mercado, musica.valorLocal, item);
+    return {
+      valorLocal: total,
+      valorDoPedido: usdDe(mercado, total),
+      musicaLocal: musica.valorLocal,
+      itemLocal: total - musica.valorLocal,
+      bumpVideo: total > musica.valorLocal,
+    };
+  };
+  if (!mercado.teste)
+    return { ...comItem(valorLocalDoBraco(mercado, centavos, null, porcento)), bracoPreco: null, cupom: aplicado };
   let braco = CONTROLE_LOCAL;
   let ligado = false;
   try {
@@ -80,7 +106,7 @@ export async function valorLocalDaSessao(
   } catch (err) {
     console.error(`[preco-local] linha ${mercado.teste.id} não lida, cobrando o controle:`, err);
   }
-  return { ...valorLocalDoBraco(mercado, centavos, braco, porcento), bracoPreco: ligado ? braco : null, cupom: aplicado };
+  return { ...comItem(valorLocalDoBraco(mercado, centavos, braco, porcento)), bracoPreco: ligado ? braco : null, cupom: aplicado };
 }
 
 export function urlDoSite(): string {
@@ -99,7 +125,11 @@ export type ResultadoCheckout =
   | { ok: false; erro: "sem-musica" | "ja-pago" | "indisponivel" | "falhou" };
 
 export const criarCheckoutStripe = createServerFn({ method: "POST" })
-  .validator((data: { sessionId: string; bracoLocal?: string; cupom?: string }) => data)
+  .validator((data: { sessionId: string; bracoLocal?: string; cupom?: string; item?: string }) => ({
+    ...data,
+    // Teste `oferta_escada` (15/12): só o item da escada passa.
+    item: itemDaEscadaBallad(data?.item) ?? undefined,
+  }))
   .handler(async ({ data }): Promise<ResultadoCheckout> => {
     // Só a marca que vende em dólar. A Serenata nunca abre isto, nem por engano.
     if (MARCA_ATIVA.chave !== "ballad" || !process.env.STRIPE_SECRET_KEY) {
@@ -150,13 +180,8 @@ export const criarCheckoutStripe = createServerFn({ method: "POST" })
     const moeda = mercado.moeda;
     // O pedido grava o dólar do que se COBROU (o México tem preço próprio, $199).
     // Na Colômbia o valor é o do braço do `preco_co` (`valorLocalDaSessao`).
-    const { valorLocal: valorNaMoeda, valorDoPedido, bracoPreco, cupom } = await valorLocalDaSessao(
-      db,
-      quiz.attribution,
-      mercado,
-      data.bracoLocal,
-      data.cupom,
-    );
+    const { valorLocal: valorNaMoeda, valorDoPedido, bracoPreco, cupom, musicaLocal, itemLocal, bumpVideo } =
+      await valorLocalDaSessao(db, quiz.attribution, mercado, data.bracoLocal, data.cupom, data.item);
     // Teste `stripe_conta` (03/11): qual conta cobra (ver `stripe-conta.ts`).
     const conta = contaStripeDoQuiz(String(quiz.id));
     const nome = String((quiz.respostas as Record<string, unknown> | null)?.nome ?? "").trim().slice(0, 40);
@@ -198,7 +223,7 @@ export const criarCheckoutStripe = createServerFn({ method: "POST" })
               quantity: 1,
               price_data: {
                 currency: moeda,
-                unit_amount: valorNaMoeda,
+                unit_amount: musicaLocal,
                 product_data: espanhol
                   ? {
                       name: nome ? `Una canción personalizada para ${nome}` : "Tu canción personalizada",
@@ -212,10 +237,33 @@ export const criarCheckoutStripe = createServerFn({ method: "POST" })
                     },
               },
             },
+            // O vídeo do combo da escada (`oferta_escada`, 15/12), em linha à parte.
+            ...(bumpVideo
+              ? [
+                  {
+                    quantity: 1,
+                    price_data: {
+                      currency: moeda,
+                      unit_amount: itemLocal,
+                      product_data: espanhol
+                        ? {
+                            name: "Video regalo con sus fotos",
+                            description:
+                              "Sus fotos al ritmo de la canción, con la letra iluminándose. Subes las fotos después de pagar.",
+                          }
+                        : {
+                            name: "Gift video with your photos",
+                            description:
+                              "Your photos moving to the song, with the lyrics lighting up. You add the photos after paying.",
+                          },
+                    },
+                  },
+                ]
+              : []),
           ],
           customer_email: email,
           client_reference_id: quiz.id,
-          metadata: { quiz_id: quiz.id, musica_id: musica.id, session_id: sessionId },
+          metadata: { quiz_id: quiz.id, musica_id: musica.id, session_id: sessionId, ...(bumpVideo ? { item: "video_escada" } : {}) },
           payment_intent_data: {
             // O NOME NA FATURA DO CARTÃO. A conta do Stripe ainda tem o
             // descritor de outro negócio ("STRIPEONLI"), e "não reconheço esta
@@ -280,6 +328,10 @@ export const criarCheckoutStripe = createServerFn({ method: "POST" })
           valor_centavos: valorDoPedido,
           quiz_response_id: quiz.id,
           musica_id: musica.id,
+          // O combo da escada: o pagamento libera o vídeo esperando as fotos.
+          // NO INSERT, não num update à parte: sem a coluna, o combo falha à
+          // vista em vez de cobrar o vídeo e não entregar.
+          ...(bumpVideo ? { bump_video: true } : {}),
         },
         { onConflict: "payment_id", ignoreDuplicates: true },
       );
@@ -302,6 +354,7 @@ export const criarCheckoutStripe = createServerFn({ method: "POST" })
           conta,
           ...(bracoPreco ? { braco_preco: bracoPreco } : {}),
           ...(cupom ? { cupom } : {}),
+          ...(bumpVideo ? { item: "video_escada" } : {}),
         },
       });
       return {

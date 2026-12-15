@@ -7,6 +7,7 @@ import { paisDaRequisicao } from "@/lib/pais-requisicao.server";
 import { marcarMoedaDoPedido } from "@/lib/pais-quiz";
 import { marcarCupomDoPedido } from "@/lib/cupom-pedido";
 import { valorLocalDaSessao, urlDoSite } from "@/lib/stripe-checkout";
+import { itemDaEscadaBallad } from "@/lib/oferta-escada";
 import { nomeCompletoValido } from "@/lib/documento-mx";
 import { validarDocumento } from "@/lib/documento-pais";
 import {
@@ -100,8 +101,10 @@ async function evento(db: Db, sessionId: string, nome: string, dados: Record<str
 }
 
 export const criarCartaoDlocal = createServerFn({ method: "POST" })
-  .validator((data: { sessionId: string; bracoLocal?: string; cupom?: string }) => ({
+  .validator((data: { sessionId: string; bracoLocal?: string; cupom?: string; item?: string }) => ({
     sessionId: String(data?.sessionId ?? "").slice(0, 100),
+    // Teste `oferta_escada` (15/12): só o item da escada passa.
+    item: itemDaEscadaBallad(data?.item) ?? undefined,
     // Teste de preço do país (`preco_co`, 12/11): o braço que a folha mostra.
     bracoLocal: typeof data?.bracoLocal === "string" ? data.bracoLocal.slice(0, 24) : undefined,
     // O cupom da roleta (11/12). Só o código viaja; o valor sai do servidor.
@@ -125,12 +128,13 @@ export const criarCartaoDlocal = createServerFn({ method: "POST" })
     const { quiz, musica } = achado;
     if (await quizPago(db, quiz.id)) return { ok: false, erro: "ja-pago" };
 
-    const { valorLocal, valorDoPedido, bracoPreco, cupom } = await valorLocalDaSessao(
+    const { valorLocal, valorDoPedido, bracoPreco, cupom, bumpVideo } = await valorLocalDaSessao(
       db,
       quiz.attribution,
       mercado,
       data.bracoLocal,
       data.cupom,
+      data.item,
     );
 
     // REABRIR A FOLHA CRIA OUTRA COBRANÇA: o token do SDK vale pra uma
@@ -182,6 +186,8 @@ export const criarCartaoDlocal = createServerFn({ method: "POST" })
         // "reabrir a ficha" exige 6h de folga e nunca pega o cartão.
         pix_url: null,
         pix_expira: new Date(Date.now() + VALIDADE_CARTAO_MIN * 60e3).toISOString(),
+        // O combo da escada (`oferta_escada`): no insert, ver `stripe-checkout.ts`.
+        ...(bumpVideo ? { bump_video: true } : {}),
       });
       if (error) throw new Error(error.message);
       await marcarSeVeioDeEmail(db, `dlocalgo:${p.id}`);
@@ -195,6 +201,7 @@ export const criarCartaoDlocal = createServerFn({ method: "POST" })
         valor_local: valorLocal,
         ...(bracoPreco ? { braco_preco: bracoPreco } : {}),
         ...(cupom ? { cupom } : {}),
+        ...(bumpVideo ? { item: "video_escada" } : {}),
       });
       return {
         ok: true,

@@ -29,7 +29,7 @@ import { MARCA_ATIVA } from "../../src/lib/marca-identidade.js";
 import { avisarDonos } from "../../src/lib/avisar-donos.js";
 import { venderNoTiktok } from "./tiktok-eventos.js";
 import { ttclidDaVenda } from "../../src/lib/clique-recente.js";
-import { creditarUpsell } from "./creditar-upsell.js";
+import { creditarUpsell, liberarVideoDoCombo } from "./creditar-upsell.js";
 import { casasDaMoeda, valorPagoConfere } from "../../src/lib/mercados.js";
 import { OFERTAS } from "../../src/lib/creditos.js";
 import { chaveSecretaDa, contasStripeLigadas, VERSAO_API_STRIPE, type ContaStripe } from "../../src/lib/stripe-conta.js";
@@ -310,6 +310,11 @@ export async function confirmarSessaoStripe(
   if (email) {
     const r = await mandarEmailDeEntrega(sb, { email, musica, nomePagador: s.customer_details?.name });
     if (!r.ok) console.error("[stripe] e-mail de entrega falhou:", r.erro);
+  }
+  // O combo da escada (`oferta_escada`): o vídeo nasce esperando as fotos.
+  const erroCombo = await liberarVideoDoCombo(sb, { paymentId, email, musicaId: musica.id });
+  if (erroCombo) {
+    await alertarDono("Combo pago e vídeo NÃO liberado (Stripe)", `<p>Sessão <code>${s.id}</code>: ${erroCombo}</p>`);
   }
 
   // A VENDA PRO TIKTOK, pelo servidor. Mesma régua da Serenata: SÓ com

@@ -41,6 +41,7 @@
 
 import { BUMPS, valorComItem, type ItemBump } from "./bump";
 import { OFERTAS } from "./creditos";
+import { comPorcento, valorNaMoeda, type Mercado } from "./mercados";
 
 export const EXP_ESCADA = "oferta_escada";
 
@@ -60,9 +61,14 @@ export function itemDoPlano(plano: PlanoEscada): ItemBump | null {
   return ITEM[plano];
 }
 
-/** Pela inicial: renomear B -> B2 pra desgrudar sorteados não desliga em silêncio. */
+/**
+ * Pela inicial: renomear B -> B2 pra desgrudar sorteados não desliga em silêncio.
+ * Serenata: o funil pt. Ballad (15/12): en e es, com DOIS planos (lá não há
+ * quadro), ver "BALLAD" abaixo.
+ */
 export function escadaLigada(variante: string | null | undefined, locale: string, ballad: boolean): boolean {
-  if (ballad || locale !== "pt") return false;
+  const idioma = ballad ? locale === "en" || locale === "es" : locale === "pt";
+  if (!idioma) return false;
   return String(variante ?? "").trim().toUpperCase().startsWith("B");
 }
 
@@ -117,4 +123,94 @@ export function extrasDoItem(item: ItemBump | null): string[] {
   if (BUMPS[item].video) out.push("O vídeo com as fotos de vocês, com a letra acendendo (você sobe as fotos depois)");
   if (BUMPS[item].quadro) out.push("O quadro A4 da letra, pronto pra imprimir");
   return out;
+}
+
+// ── BALLAD (15/12) ───────────────────────────────────────────────
+//
+// Ralph: "aplica todos esses testes ab novos na ballad tb", e escolheu DOIS
+// planos (a Ballad não vende o quadro): só a música US$ 19 · música + vídeo
+// US$ 27, riscado US$ 31 (19 + o vídeo avulso de US$ 12), já marcado. O vídeo
+// sai a US$ 8 dentro do combo, a mesma proporção da Serenata (R$ 16,90 sobre
+// R$ 24,90).
+//
+// Em cada país, na moeda dele: a música no braço do teste de preço do país
+// (`preco_co`, `preco_mx`) + o item pela chave `800` da tabela (`mercados.ts`).
+// A tela e os três caixas (Stripe, ficha e cartão da dLocal) usam esta conta.
+// O pedido grava `bump_video` e o pagamento libera o vídeo esperando as fotos
+// (`liberarVideoDoBump`), como o bump da Serenata.
+
+/** O vídeo dentro do combo, em centavos de dólar: a CHAVE da tabela de cada país. */
+export const ITEM_ESCADA_BALLAD_USD = 800;
+/** O vídeo avulso da Ballad (`creditos.ts`, `precoUsd` 12): o riscado. */
+const VIDEO_AVULSO_BALLAD_USD = 1200;
+
+export const PLANOS_ESCADA_BALLAD: readonly PlanoEscada[] = ["musica", "video"];
+
+/** O único item que os caixas da Ballad aceitam. Qualquer outro vira nada. */
+export function itemDaEscadaBallad(item: unknown): "video_escada" | null {
+  return item === "video_escada" ? "video_escada" : null;
+}
+
+/** O valor local que o caixa cobra: a música (já com braço e roleta) + o item. */
+export function comItemDaEscada(m: Mercado, musicaLocal: number, item: unknown): number {
+  return itemDaEscadaBallad(item) ? musicaLocal + valorNaMoeda(m, ITEM_ESCADA_BALLAD_USD) : musicaLocal;
+}
+
+export type DegrauBallad = {
+  plano: PlanoEscada;
+  item: "video_escada" | null;
+  /** Na unidade menor da moeda do país. */
+  porLocal: number;
+  deLocal: number | null;
+};
+
+/**
+ * Os dois degraus no país, sobre a música no braço do teste de preço do país.
+ * `porcento`: o desconto da roleta, só na música (o caixa faz a mesma conta).
+ */
+export function degrausDaEscadaBallad(
+  m: Mercado,
+  musicaUsd: number,
+  braco: string | null | undefined,
+  porcento?: number | null,
+): DegrauBallad[] {
+  const musica = comPorcento(m, valorNaMoeda(m, musicaUsd, braco), porcento);
+  return [
+    { plano: "musica", item: null, porLocal: musica, deLocal: null },
+    {
+      plano: "video",
+      item: "video_escada",
+      porLocal: comItemDaEscada(m, musica, "video_escada"),
+      deLocal: musica + valorNaMoeda(m, VIDEO_AVULSO_BALLAD_USD),
+    },
+  ];
+}
+
+export const TEXTO_PLANO_BALLAD: Record<"en" | "es", Record<"musica" | "video", TextoPlano>> = {
+  en: {
+    musica: { titulo: "Just the song", detalhe: "MP3, gift page with photos, karaoke and QR code" },
+    video: {
+      titulo: "Song + video with photos",
+      detalhe: "Everything in the song, plus the video with the lyrics lighting up",
+      selo: "Recommended",
+    },
+  },
+  es: {
+    musica: { titulo: "Solo la canción", detalhe: "MP3, página regalo con fotos, karaoke y código QR" },
+    video: {
+      titulo: "Canción + video con fotos",
+      detalhe: "Todo lo de la canción y el video con la letra iluminándose",
+      selo: "Recomendado",
+    },
+  },
+};
+
+/** O que entra na lista da folha do pagamento da Ballad, além da música. */
+export function extrasDoItemBallad(item: unknown, locale: string): string[] {
+  if (!itemDaEscadaBallad(item)) return [];
+  return [
+    locale === "es"
+      ? "El video con sus fotos y la letra iluminándose (subes las fotos después)"
+      : "The video with your photos and the lyrics lighting up (you add the photos later)",
+  ];
 }

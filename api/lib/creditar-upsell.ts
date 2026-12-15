@@ -266,3 +266,31 @@ export async function levouMusicaExtra(
   if (error) return false;
   return (data as { bump_musica?: boolean } | null)?.bump_musica === true;
 }
+
+/**
+ * O VÍDEO DO COMBO DA ESCADA NA BALLAD (teste `oferta_escada`, 15/12).
+ *
+ * Os caixas da música da Ballad (Stripe, ficha e cartão da dLocal) gravam
+ * `bump_video` no pedido quando a pessoa escolhe "música + vídeo". Pago o
+ * pedido, o vídeo nasce esperando as fotos, igual ao bump da Serenata. Lido
+ * pela coluna do pedido que NÓS gravamos, nunca do gateway. Devolve o erro
+ * pra quem chamou avisar os donos; sem combo (ou sem a coluna), não faz nada.
+ */
+export async function liberarVideoDoCombo(
+  sb: SupabaseClient,
+  args: { paymentId: string; email: string | null; musicaId: string | null },
+): Promise<string | null> {
+  const { data, error } = await sb
+    .from("pedidos")
+    .select("id, bump_video")
+    .eq("payment_id", args.paymentId)
+    .maybeSingle();
+  if (error) {
+    // Sem a coluna não existe combo (o caixa grava no insert e falharia antes).
+    console.warn("[escada] bump_video não lido:", error.message);
+    return null;
+  }
+  if (data?.bump_video !== true) return null;
+  if (!args.email) return "combo pago sem e-mail pra liberar o vídeo";
+  return liberarVideoDoBump(sb, { email: args.email, pedidoId: (data.id as string) ?? null, musicaId: args.musicaId });
+}

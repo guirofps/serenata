@@ -77,6 +77,7 @@ export function CartaoDlocal({
   aoSemCartao,
   cupom,
   porcento,
+  item,
 }: {
   pais: PaisCartaoDlocal;
   precoTexto: string;
@@ -86,6 +87,8 @@ export function CartaoDlocal({
   /** O cupom da roleta e quanto ele tira, quando ela foi aplicada. */
   cupom?: string;
   porcento?: number;
+  /** O plano "música + vídeo" da escada (`oferta_escada`). O servidor soma. */
+  item?: string;
 }) {
   const [fase, setFase] = useState<Fase>("abrindo");
   const [tentativa, setTentativa] = useState(0);
@@ -127,7 +130,7 @@ export function CartaoDlocal({
     setErroCartao(false);
     campo.current?.destroy?.();
     campo.current = null;
-    Promise.all([criarCartaoDlocal({ data: { sessionId: getOrCreateSessionId(), bracoLocal: bracoLocalParaEnviar(), cupom } }), carregarSdk()])
+    Promise.all([criarCartaoDlocal({ data: { sessionId: getOrCreateSessionId(), bracoLocal: bracoLocalParaEnviar(), cupom, ...(item ? { item } : {}) } }), carregarSdk()])
       .then(async ([r, s]) => {
         if (!vivo) return;
         if (!r.ok) {

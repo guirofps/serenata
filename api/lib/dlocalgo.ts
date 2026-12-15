@@ -31,7 +31,7 @@ import { avisarDonos } from "../../src/lib/avisar-donos.js";
 import { venderNoTiktok } from "./tiktok-eventos.js";
 import { ttclidDaVenda } from "../../src/lib/clique-recente.js";
 import { mercadoDaMoeda, unidadeMenorDe, valorPagoConfere } from "../../src/lib/mercados.js";
-import { creditarUpsell } from "./creditar-upsell.js";
+import { creditarUpsell, liberarVideoDoCombo } from "./creditar-upsell.js";
 import { OFERTAS } from "../../src/lib/creditos.js";
 import { lerOrderIdUpsell } from "../../src/lib/upsell-dlocal.js";
 import { Resend } from "resend";
@@ -261,6 +261,11 @@ export async function confirmarPagamentoDlocal(sb: SupabaseClient, id: string): 
   if (email) {
     const r = await mandarEmailDeEntrega(sb, { email, musica, nomePagador });
     if (!r.ok) console.error("[dlocal] e-mail de entrega falhou:", r.erro);
+  }
+  // O combo da escada (`oferta_escada`): o vídeo nasce esperando as fotos.
+  const erroCombo = await liberarVideoDoCombo(sb, { paymentId, email, musicaId: musica.id });
+  if (erroCombo) {
+    await alertar("Combo pago e vídeo NÃO liberado (dLocal)", `<p>Pagamento <code>${p.id}</code>: ${erroCombo}</p>`);
   }
 
   // A venda pro TikTok, mesma régua do Stripe: só com `ttclid`, em dólar.
