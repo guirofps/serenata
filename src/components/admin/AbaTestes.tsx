@@ -138,6 +138,9 @@ function CartaoExperimento({
   const [rascunho, setRascunho] = useState(exp);
   const [salvando, setSalvando] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
+  const [pedidoEncerrar, setPedidoEncerrar] = useState<{ campea: string; ehControle: boolean } | null>(
+    null,
+  );
   // Travado enquanto NO AR. A tela repete a trava do servidor pra a pessoa
   // entender por que não consegue digitar, não pra impedir sozinha — quem
   // impede de verdade é o servidor (ver `decidirSalvamento`, Trava 1, em
@@ -211,20 +214,18 @@ function CartaoExperimento({
 
   // ENCERRAR COM CAMPEÃ. O que cada desfecho faz no site está em
   // `encerrar-teste.ts`; a confirmação diz isso em português antes do clique.
-  async function encerrar(campea: string, ehControle: boolean) {
+  function encerrar(campea: string, ehControle: boolean) {
     if (JSON.stringify(rascunho) !== JSON.stringify(exp)) {
       setAviso("salve ou desfaça as mudanças antes de encerrar");
       return;
     }
-    const efeito = ehControle
-      ? `O teste é desligado e todo mundo passa a ver a versão ${campea}, inclusive quem tinha caído nas outras.`
-      : `O teste fica no ar com 100% das visitas e só a versão ${campea} recebe gente nova. Quem já tinha caído em outra versão continua nela até trocar de aparelho.`;
-    if (
-      !window.confirm(
-        `Encerrar ${exp.id} com a versão ${campea} como campeã?\n\n${efeito}\n\nO teste vai pra área de encerrados.`,
-      )
-    )
-      return;
+    setPedidoEncerrar({ campea, ehControle });
+  }
+
+  async function confirmarEncerrar() {
+    if (!pedidoEncerrar) return;
+    const { campea } = pedidoEncerrar;
+    setPedidoEncerrar(null);
     setSalvando(true);
     setAviso(null);
     const r = await encerrarExperimento({ data: { id: exp.id, campea } });
@@ -435,6 +436,99 @@ function CartaoExperimento({
 
       {/* faixa 3: o resultado, se já existe algum lead pra este experimento */}
       {resultado && <TabelaResultado resultado={resultado} config={rascunho.variantes} />}
+
+      {pedidoEncerrar && (
+        <JanelaEncerrar
+          id={exp.id}
+          campea={pedidoEncerrar.campea}
+          ehControle={pedidoEncerrar.ehControle}
+          aoConfirmar={confirmarEncerrar}
+          aoCancelar={() => setPedidoEncerrar(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+// A confirmação de encerrar, no lugar do `window.confirm` (15/12): diz em
+// português o que acontece no site antes do clique, com a campeã em destaque.
+function JanelaEncerrar({
+  id,
+  campea,
+  ehControle,
+  aoConfirmar,
+  aoCancelar,
+}: {
+  id: string;
+  campea: string;
+  ehControle: boolean;
+  aoConfirmar: () => void;
+  aoCancelar: () => void;
+}) {
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key === "Escape") aoCancelar();
+    };
+    window.addEventListener("keydown", tecla);
+    return () => window.removeEventListener("keydown", tecla);
+  }, [aoCancelar]);
+
+  const efeitos = ehControle
+    ? [
+        "O teste é desligado.",
+        `Todo mundo passa a ver a versão ${campea}, inclusive quem tinha caído nas outras.`,
+      ]
+    : [
+        `O teste fica no ar com 100% das visitas e só a versão ${campea} recebe gente nova.`,
+        "Quem já tinha caído em outra versão continua nela até trocar de aparelho.",
+      ];
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="titulo-encerrar"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+      onClick={aoCancelar}
+    >
+      <div
+        className="w-full max-w-md overflow-hidden rounded-2xl bg-[var(--papel)] text-[var(--tinta)] shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex flex-col items-center gap-3 bg-[var(--acento)]/10 px-6 pb-5 pt-7 text-center">
+          <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[var(--acento)] text-3xl text-white shadow-md">
+            🏆
+          </div>
+          <h2 id="titulo-encerrar" className="text-lg font-semibold leading-snug">
+            Encerrar o teste com a versão <span className="text-[var(--acento)]">{campea}</span> como campeã?
+          </h2>
+          <span className="rounded-full bg-[var(--tinta-fraca)]/20 px-3 py-0.5 font-mono text-xs text-[var(--tinta-suave)]">
+            {id}
+          </span>
+        </div>
+
+        <ul className="space-y-2.5 px-6 py-5 text-sm leading-relaxed">
+          {efeitos.map((t) => (
+            <li key={t} className="flex gap-2.5">
+              <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--acento)]" />
+              <span>{t}</span>
+            </li>
+          ))}
+          <li className="flex gap-2.5 text-[var(--tinta-suave)]">
+            <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--tinta-fraca)]" />
+            <span>O teste vai pra área de encerrados. Dá pra tirar de lá depois.</span>
+          </li>
+        </ul>
+
+        <div className="flex justify-end gap-2 border-t border-[var(--tinta-fraca)]/30 px-6 py-4">
+          <Button variant="ghost" onClick={aoCancelar}>
+            Cancelar
+          </Button>
+          <Button autoFocus onClick={aoConfirmar}>
+            Encerrar e definir campeã
+          </Button>
+        </div>
+      </div>
     </div>
   );
 }

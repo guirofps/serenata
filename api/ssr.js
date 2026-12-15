@@ -35,5 +35,31 @@ export default async function handler(req, res) {
 
   res.statusCode = webRes.status;
   webRes.headers.forEach((val, key) => res.setHeader(key, val));
+
+  // ── STREAMING PASSA EM PEDAÇOS (15/12) ─────────────────────────
+  // Até aqui TODA resposta era lida inteira (`arrayBuffer`) antes de sair. Pras
+  // páginas não faz diferença, mas a letra e os refrões "ao vivo" vêm em
+  // pedaços (`application/x-ndjson`) e chegavam ao navegador de uma vez só, no
+  // fim: 16s de tela parada e a letra inteira de uma vez (medido no site
+  // publicado). Só o que é stream passa pedaço a pedaço; o resto continua
+  // exatamente como era, de propósito (este arquivo serve as DUAS marcas).
+  const tipo = webRes.headers.get("content-type") ?? "";
+  if (webRes.body && /ndjson|event-stream/i.test(tipo)) {
+    res.setHeader("Cache-Control", "no-cache, no-transform");
+    res.setHeader("X-Accel-Buffering", "no");
+    res.flushHeaders?.();
+    const leitor = webRes.body.getReader();
+    try {
+      for (;;) {
+        const { done, value } = await leitor.read();
+        if (done) break;
+        res.write(Buffer.from(value));
+      }
+    } finally {
+      res.end();
+    }
+    return;
+  }
+
   res.end(Buffer.from(await webRes.arrayBuffer()));
 }
