@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { carregarExperimentos, salvarExperimento } from "@/lib/admin-experimentos";
-import type { ExperimentoConfig, Variante } from "@/lib/experimentos";
+import { EXPERIMENTOS, type ExperimentoConfig, type Variante } from "@/lib/experimentos";
+import { listaDeTestes, type FiltroTestes } from "@/lib/admin-testes-lista";
 import type { Painel } from "@/lib/admin-dados";
 import { distribuirPercentuais } from "@/lib/percentuais";
 import { Button } from "@/components/ui/button";
@@ -25,6 +26,7 @@ const brl = (n: number) =>
 export function AbaTestes({ resultados }: { resultados: Painel["porExperimento"] }) {
   const [config, setConfig] = useState<ExperimentoConfig[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  const [filtro, setFiltro] = useState<FiltroTestes>("ativos");
 
   useEffect(() => {
     carregarExperimentos()
@@ -38,9 +40,39 @@ export function AbaTestes({ resultados }: { resultados: Painel["porExperimento"]
     return <p className="text-sm text-[var(--tinta-suave)]">Nenhum experimento cadastrado.</p>;
   }
 
+  const catalogo = EXPERIMENTOS.map((e) => e.id);
+  const lista = listaDeTestes(config, catalogo, filtro);
+  const nAtivos = config.filter((e) => e.ativo).length;
+
   return (
     <div className="space-y-8">
-      {config.map((exp) => (
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        {(
+          [
+            ["ativos", `Só os ativos (${nAtivos})`],
+            ["todos", `Todos (${config.length})`],
+          ] as const
+        ).map(([valor, rotulo]) => (
+          <button
+            key={valor}
+            type="button"
+            onClick={() => setFiltro(valor)}
+            className={cn(
+              "rounded-full px-3 py-1 transition-colors",
+              filtro === valor
+                ? "bg-[var(--acento)] text-white"
+                : "text-[var(--tinta-suave)] hover:text-[var(--tinta)]",
+            )}
+          >
+            {rotulo}
+          </button>
+        ))}
+        <span className="text-[var(--tinta-suave)]">Mais recentes primeiro.</span>
+      </div>
+      {lista.length === 0 && (
+        <p className="text-sm text-[var(--tinta-suave)]">Nenhum teste ativo agora.</p>
+      )}
+      {lista.map((exp) => (
         <CartaoExperimento
           key={exp.id}
           exp={exp}
