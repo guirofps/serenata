@@ -47,8 +47,14 @@ export function aceitaMusicaExtra(args: {
   locale: string | null | undefined;
 }): boolean {
   if (args.pediu !== true || !args.ativo) return false;
+  if ((args.locale ?? "pt") !== "pt") return false;
   const braco = (args.attribution as { exp?: Record<string, unknown> } | null)?.exp?.[
     EXP_NATAL_PACOTE
   ];
-  return natalPacoteNaFolha(typeof braco === "string" ? braco : null, args.locale ?? "pt");
+  // Braço AUSENTE no banco também passa: quem começou o quiz antes de o teste
+  // ligar recebe o carimbo no navegador, mas o `attribution` do quiz só é
+  // regravado no próximo passo salvo, e na oferta não há próximo passo. Sem
+  // isto ela veria a caixinha, marcaria e pagaria sem a música a mais. O que
+  // trava é o A explícito; o preço continua saindo daqui, nunca do navegador.
+  return braco === undefined || braco === null || braco === "B";
 }

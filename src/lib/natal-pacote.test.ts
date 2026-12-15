@@ -62,7 +62,7 @@ describe("natal_pacote: quem vê e quem o servidor aceita", () => {
     expect(natalPacoteNaFolha(null, "pt")).toBe(false);
   });
 
-  it("o servidor exige pedido, linha ativa, braço B no quiz e pt", () => {
+  it("o servidor exige pedido, linha ativa e pt, e recusa o braço A explícito", () => {
     expect(
       aceitaMusicaExtra({ pediu: true, ativo: true, attribution: att("B"), locale: "pt" }),
     ).toBe(true);
@@ -72,9 +72,7 @@ describe("natal_pacote: quem vê e quem o servidor aceita", () => {
     expect(
       aceitaMusicaExtra({ pediu: true, ativo: true, attribution: att("A"), locale: "pt" }),
     ).toBe(false);
-    expect(aceitaMusicaExtra({ pediu: true, ativo: true, attribution: att(), locale: "pt" })).toBe(
-      false,
-    );
+    expect(aceitaMusicaExtra({ pediu: true, ativo: true, attribution: att(), locale: "pt" })).toBe(true);
     expect(
       aceitaMusicaExtra({ pediu: true, ativo: true, attribution: att("B"), locale: "es" }),
     ).toBe(false);
@@ -84,8 +82,7 @@ describe("natal_pacote: quem vê e quem o servidor aceita", () => {
     expect(
       aceitaMusicaExtra({ pediu: false, ativo: true, attribution: att("B"), locale: "pt" }),
     ).toBe(false);
-    expect(aceitaMusicaExtra({ pediu: true, ativo: true, attribution: null, locale: "pt" })).toBe(
-      false,
-    );
+    expect(aceitaMusicaExtra({ pediu: true, ativo: true, attribution: null, locale: "pt" })).toBe(true);
+    // braço ausente = quiz começado antes de o teste ligar: passa (só o A explícito trava)
   });
 });
