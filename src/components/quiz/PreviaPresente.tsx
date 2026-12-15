@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Efeitos } from "@/components/presente/Efeitos";
 import { CORES, FONTES } from "@/lib/marca";
 import { Play, QrCode } from "lucide-react";
 import { type Locale } from "@/lib/i18n";
 import { t as textos } from "@/lib/textos";
+import { rotuloSecao } from "@/lib/secoes-letra";
 
 // A ESPERA VIRA VITRINE.
 //
@@ -27,9 +28,33 @@ import { t as textos } from "@/lib/textos";
 // Larguras das barras: irregulares de propósito, senão parece tabela.
 const LINHAS = [78, 92, 64, 88, 71, 84];
 
-export function PreviaPresente({ nome, locale = "pt" }: { nome?: string; locale?: Locale }) {
+// A LETRA DE VERDADE DENTRO DO CELULAR (15/12, ideia do Ralph).
+//
+// Na espera da letra em volta do refrão ela chega ao vivo. Antes crescia solta
+// na página, com "[Verse 1]" no meio; agora é escrita AQUI dentro, como o
+// karaokê da página real: a linha que está nascendo acende em dourado e as de
+// cima sobem e apagam. As seções saem traduzidas (`secoes-letra.ts`); o texto
+// que vai pro gerador não muda. Com `letra`, o celular fica maior (`grande`).
+export function PreviaPresente({
+  nome,
+  locale = "pt",
+  letra,
+  grande = false,
+}: {
+  nome?: string;
+  locale?: Locale;
+  letra?: string;
+  grande?: boolean;
+}) {
   const T = textos(locale);
   const [t, setT] = useState(0);
+  const rolo = useRef<HTMLDivElement>(null);
+
+  // A linha nova sobe pro meio da tela, deslizando.
+  useEffect(() => {
+    const el = rolo.current;
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+  }, [letra]);
 
   useEffect(() => {
     const id = setInterval(() => setT((v) => v + 0.1), 100);
@@ -41,7 +66,7 @@ export function PreviaPresente({ nome, locale = "pt" }: { nome?: string; locale?
   const quem = nome?.trim() || T.quemVoceAma;
 
   return (
-    <div className="mx-auto w-full max-w-[248px]">
+    <div className={`mx-auto w-full transition-[max-width] duration-500 ${grande ? "max-w-[320px]" : "max-w-[248px]"}`}>
       <div
         className="relative aspect-[9/16] overflow-hidden rounded-[26px] border shadow-2xl"
         style={{
@@ -72,7 +97,10 @@ export function PreviaPresente({ nome, locale = "pt" }: { nome?: string; locale?
             {quem}
           </p>
 
-          {/* A letra acendendo, linha a linha */}
+          {letra ? (
+            <LetraNoCelular letra={letra} locale={locale} rolo={rolo} />
+          ) : (
+          /* A letra acendendo, linha a linha */
           <div className="mt-5 flex flex-1 flex-col justify-center gap-2.5">
             {LINHAS.map((w, i) => (
               <div
@@ -88,6 +116,7 @@ export function PreviaPresente({ nome, locale = "pt" }: { nome?: string; locale?
               />
             ))}
           </div>
+          )}
 
           <div className="flex items-center justify-center gap-2 pb-1">
             <span
@@ -116,6 +145,76 @@ export function PreviaPresente({ nome, locale = "pt" }: { nome?: string; locale?
           </span>
         ))}
       </p>
+    </div>
+  );
+}
+
+function LetraNoCelular({
+  letra,
+  locale,
+  rolo,
+}: {
+  letra: string;
+  locale: Locale;
+  rolo: React.RefObject<HTMLDivElement | null>;
+}) {
+  // Só as linhas com texto; seção ainda sem "]" espera fechar pra não piscar.
+  const linhas = letra
+    .split("\n")
+    .filter((l) => l.trim() && !(l.trim().startsWith("[") && !l.includes("]")));
+  const ultima = linhas.length - 1;
+  return (
+    <div
+      ref={rolo}
+      className="relative mt-4 flex-1 overflow-hidden"
+      style={{
+        // Some em cima e embaixo em vez de cortar reto.
+        maskImage: "linear-gradient(to bottom, transparent 0%, #000 22%, #000 78%, transparent 100%)",
+        WebkitMaskImage: "linear-gradient(to bottom, transparent 0%, #000 22%, #000 78%, transparent 100%)",
+      }}
+    >
+      {/* Respiro em cima e embaixo: a linha nova para no meio, não no pé. */}
+      <div className="py-[45%] text-center">
+        {linhas.map((l, i) => {
+          const secao = /^\s*\[[^\]]*\]\s*$/.test(l);
+          const atual = i === ultima;
+          // Quanto mais longe da linha nova, mais apagada.
+          const distancia = ultima - i;
+          const opacidade = atual ? 1 : Math.max(0.28, 0.75 - distancia * 0.08);
+          if (secao) {
+            return (
+              <p
+                key={i}
+                className="mb-1 mt-4 text-[9px] uppercase tracking-[0.25em] first:mt-0"
+                style={{ color: CORES.bruma, opacity: opacidade }}
+              >
+                {rotuloSecao(l.trim(), locale)}
+              </p>
+            );
+          }
+          return (
+            <p
+              key={i}
+              className="text-[15px] leading-snug transition-[color,opacity] duration-500"
+              style={{
+                fontFamily: FONTES.display,
+                color: atual ? "oklch(0.86 0.13 80)" : CORES.creme,
+                opacity: opacidade,
+                textShadow: atual ? "0 0 14px oklch(0.84 0.13 78 / 0.55)" : "none",
+                marginTop: 6,
+              }}
+            >
+              {l}
+              {atual && (
+                <span
+                  className="ml-0.5 inline-block h-[1em] w-[2px] translate-y-[2px] animate-pulse align-middle"
+                  style={{ background: "oklch(0.86 0.13 80)" }}
+                />
+              )}
+            </p>
+          );
+        })}
+      </div>
     </div>
   );
 }

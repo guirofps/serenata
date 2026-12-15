@@ -29,7 +29,6 @@ import { varianteDe, variantesAtuais, FORA } from "@/lib/experimentos";
 import { ehBallad } from "@/lib/marca-identidade";
 import { EXP_ESPERA_VIVA, entraNaEsperaViva, esperaVivaLigada } from "@/lib/espera-viva";
 import { EsperaViva } from "@/components/quiz/EsperaViva";
-import { LetraAoVivo } from "@/components/quiz/LetraAoVivo";
 import { faltouHistoria } from "@/lib/erro-historia";
 import { chaveDosRefroes, pegarRefroesAdiantados } from "@/lib/letra-na-revisao";
 
@@ -545,7 +544,7 @@ export function RevealStep({ locale = "pt" }: { locale?: Locale }) {
     // Braço B do `espera_viva`: a espera dos refrões (não a da letra em volta
     // do refrão escolhido, que já mostra a letra nascendo).
     if (esperaViva && !fase.parcial && fase.msg !== T.loadingRefrao) {
-      return <EsperaViva nome={respostas.nome as string | undefined} refroes={fase.refroes} />;
+      return <EsperaViva nome={respostas.nome as string | undefined} refroes={fase.refroes} locale={locale} />;
     }
     const msg = fase.msg === "" ? T.loadingLetra[loadingIdx] : fase.msg;
     return (
@@ -553,17 +552,15 @@ export function RevealStep({ locale = "pt" }: { locale?: Locale }) {
         {/* A espera mostra o PRESENTE, não uma bolinha girando: é o único
             momento em que a pessoa para e olha, e vem logo antes da tela em
             que a gente pede dinheiro. */}
-        {/* Com a letra ja chegando, ela e a tela. O presente e a frase de
-            espera saem: quem ja esta lendo a propria letra nao precisa de
-            nada dizendo que ela esta sendo escrita. */}
-        {fase.parcial ? (
-          <LetraAoVivo texto={fase.parcial} titulo={msg} locale={locale} />
-        ) : (
-          <>
-            <PreviaPresente nome={respostas.nome as string | undefined} locale={locale} />
-            <p className="text-lg text-muted-foreground">{msg}</p>
-          </>
-        )}
+        {/* Na espera da letra em volta do refrão, o celular fica maior e
+            a letra de verdade é escrita dentro dele assim que chega. */}
+        <PreviaPresente
+          nome={respostas.nome as string | undefined}
+          locale={locale}
+          letra={fase.parcial}
+          grande={fase.msg === T.loadingRefrao}
+        />
+        <p className="text-lg text-muted-foreground">{msg}</p>
       </div>
     );
   }
