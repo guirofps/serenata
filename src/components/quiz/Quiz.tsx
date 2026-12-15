@@ -21,7 +21,18 @@ import { carimbarTema, idiomaTemTema, temaEfetivo, type Tema } from "@/lib/tema"
 import { type Locale, TAG_IDIOMA, caminho } from "@/lib/i18n";
 import { t } from "@/lib/textos";
 import { corrigirTypoCerto, sugerirEmail } from "@/lib/email-typo";
-import { atributoDe, carimbarExperimentos, varianteDe } from "@/lib/experimentos";
+import { atributoDe, carimbarExperimentos, varianteDe, variantesAtuais } from "@/lib/experimentos";
+import {
+  CAMPOS_CURTOS,
+  CAMPOS_LONGOS,
+  EXP_REVISAO_NOVA,
+  indiceDoCampo,
+  limparVoltaRevisao,
+  marcarVoltaRevisao,
+  revisaoNovaLigada,
+  voltaPraRevisao,
+} from "@/lib/revisao-nova";
+import { RevisaoNova } from "@/components/quiz/RevisaoNova";
 import { ehBallad } from "@/lib/marca-identidade";
 import {
   ESPERA_DO_TOQUE_MS,
@@ -397,7 +408,21 @@ export function Quiz({
     if (i < 0) return;
     navigate({ to: rota, search: { step: QUIZ_FLOW[i].id } } as never);
   }
+  // TESTE `revisao_nova`: tocar num item da revisão leva ao passo dele, e o
+  // avanço desse passo volta pra revisão (`revisao-nova.ts`).
+  const editarDaRevisao = (campo: string) => {
+    const i = indiceDoCampo(QUIZ_FLOW, campo);
+    if (i < 0) return;
+    marcarVoltaRevisao(QUIZ_FLOW[i].id);
+    trackEvent("revisao_editou", { campo });
+    goTo(i);
+  };
   const goNext = () => {
+    if (voltaPraRevisao(step.id)) {
+      limparVoltaRevisao();
+      navigate({ to: rota, search: { step: "revisao" } } as never);
+      return;
+    }
     // As respostas DA STORE, não as do render: o avanço automático da variante
     // B chama isto no mesmo toque que grava a resposta, e no `tipo` do gospel
     // é a resposta que decide o próximo passo (louvor pula "pra quem").
@@ -1082,7 +1107,11 @@ export function Quiz({
         )}
 
         {isReview(step) && (
-          <ReviewScreen locale={locale} onGerar={() => navigate({ to: rota, search: { step: "reveal" } } as never)} />
+          <ReviewScreen
+            locale={locale}
+            onGerar={() => navigate({ to: rota, search: { step: "reveal" } } as never)}
+            aoEditar={editarDaRevisao}
+          />
         )}
 
         <Suspense fallback={<div className="py-20 text-center text-sm text-muted-foreground">…</div>}>
@@ -1270,7 +1299,15 @@ function ConfirmarEmail(props: {
 
 // Revisão editável. Os rótulos vivem no dicionário (`textos.ts`).
 
-function ReviewScreen({ locale, onGerar }: { locale: Locale; onGerar: () => void }) {
+function ReviewScreen({
+  locale,
+  onGerar,
+  aoEditar,
+}: {
+  locale: Locale;
+  onGerar: () => void;
+  aoEditar: (campo: string) => void;
+}) {
   const respostas = useQuizStore((s) => s.respostas);
   const T = t(locale);
   const tema = idiomaTemTema(locale) && respostas.tema === "gospel" ? "gospel" : null;
@@ -1319,6 +1356,50 @@ function ReviewScreen({ locale, onGerar }: { locale: Locale; onGerar: () => void
     // revisão nova monta de novo com as respostas novas.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // ── TESTE `revisao_nova` (`revisao-nova.ts`) ──────────────────────
+  //
+  // A revisão monta só no cliente, no meio do quiz: ler o braço aqui não pisca.
+  // O exposto sai nos dois braços, só com o teste rodando.
+  const [braco] = useState(() => varianteDe(EXP_REVISAO_NOVA));
+  const nova = revisaoNovaLigada(braco);
+  useEffect(() => {
+    limparVoltaRevisao();
+    const b = variantesAtuais()[EXP_REVISAO_NOVA];
+    if (b) void trackEventOnce("revisao_nova_exposto", "v1", { braco: b });
+  }, []);
+  const visivel = (k: string) =>
+    Boolean(respostas[k]) && !(respostas.tipo === "louvor" && (k === "relacao" || k === "nome"));
+  const valorDe = (k: string): string =>
+    Array.isArray(respostas[k])
+      ? (respostas[k] as string[]).map((v) => rotuloDe(k, v)).join(", ")
+      : rotuloDe(k, respostas[k] as string);
+  const itemDe = (k: string) => ({
+    campo: k,
+    rotulo: T.rotulos[k] ?? k,
+    // O tom é a segunda fileira de chips do passo da voz: entra junto dela.
+    valor: k === "voz" && respostas.tom ? `${valorDe("voz")} · ${valorDe("tom")}` : valorDe(k),
+  });
+  const botaoGerar = (
+    <div className="sticky bottom-0 z-10 -mx-3 border-t border-border/40 bg-background px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
+      <Button size="lg" className="cta w-full rounded-full border-0" onClick={onGerar}>
+        {T.escreverLetra}
+      </Button>
+    </div>
+  );
+  if (nova) {
+    return (
+      <div className="space-y-6">
+        <RevisaoNova
+          locale={locale}
+          nome={respostas.tipo === "louvor" ? "" : String(respostas.nome ?? "").trim()}
+          curtos={CAMPOS_CURTOS.filter(visivel).map(itemDe)}
+          longos={CAMPOS_LONGOS.filter(visivel).map(itemDe)}
+          aoEditar={aoEditar}
+        />
+        {botaoGerar}
+      </div>
+    );
+  }
   return (
     <div className="space-y-6 text-center">
       <div className="space-y-2">

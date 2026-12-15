@@ -497,6 +497,15 @@ export const EXPERIMENTOS: Experimento[] = [
     nota: "SERENATA, 14/12. Menos toques no quiz do /criar. A = o quiz de hoje. B = (1) relação, ocasião e estilo avançam sozinhos no toque do chip, sem o Continuar (a voz, com o tom embaixo, segue com ele); (2) 'Pra quem' mostra os 6 primeiros e um chip 'Ver mais'; (3) a barra de progresso sem o número '1/8'. Só pt sem tema. Ler por braço, entre sessões com quiz_toque_exposto: LEAD POR SESSÃO que respondeu a 1a pergunta e RECEITA POR SESSÃO; toque é só sinal de saúde (o abertura_pergunta subiu isso 18% e empatou em venda).",
   },
   {
+    // AS DUAS MARCAS, todo idioma: a revisão antes da letra. Ver `revisao-nova.ts`.
+    id: "revisao_nova",
+    variantes: ["A", "B"],
+    peso: [1, 1],
+    // NUNCA `true` aqui: quem liga é a linha da tabela `experimentos`.
+    ativo: false,
+    nota: "15/12, Ralph. A = a revisão de hoje (lista de rótulo e valor num cartão). B = revisão redesenhada: escolhas curtas em cartões de 2 colunas com ícone, história/memória/frase em cartões próprios (história longa recolhida com 'ver tudo'), e tocar num item leva ao passo dele e volta pra revisão. Ler por braço, entre sessões com revisao_nova_exposto: passou pra letra (quiz_step reveal) como saúde e RECEITA POR LEAD pra decidir. Diagnóstico: revisao_editou {campo}.",
+  },
+  {
     // SÓ SERENATA, escada de três planos na oferta. Ver `oferta-escada.ts`.
     id: "oferta_escada",
     variantes: ["A", "B"],
