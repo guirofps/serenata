@@ -170,7 +170,7 @@ export const TEXTO_BUMP: Record<ItemBump, { titulo: string; sub: string; de?: st
  * o motivo, não a pressão.
  */
 export const TEXTO_MUSICA_EXTRA = {
-  titulo: "Levar mais uma música pra outra pessoa",
-  sub: "Presente de Natal pra mais alguém: uma música nova e completa, com a história dessa pessoa. Você cria quando quiser. Sai no mesmo pagamento.",
+  titulo: "🎄 Presente de Natal pra mais alguém",
+  sub: "Mais uma música completa, com a história de outra pessoa da família. Você cria quando quiser, sai no mesmo pagamento.",
   de: "R$ 38",
 };
