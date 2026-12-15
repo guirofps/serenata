@@ -4,7 +4,8 @@ import { supabaseAdmin } from "@/lib/supabase-admin";
 import { OFERTAS } from "@/lib/creditos";
 import { centavosComCupom, codigoAplicado } from "@/lib/cupom";
 import { emailPlausivel, semPontoNoFim } from "@/lib/email-limpo";
-import { BUMPS, ehItemBump, referenciaComItem, valorComItem, type ItemBump } from "@/lib/bump";
+import { BUMPS, ehItemBump, referenciaComItem, valorComItem, valorComMusicaExtra, type ItemBump } from "@/lib/bump";
+import { EXP_NATAL_PACOTE, aceitaMusicaExtra } from "@/lib/natal-pacote";
 import { cpfValido, soDigitosCpf } from "@/lib/cpf";
 import { paraE164, telefoneValido } from "@/lib/telefone";
 import { woovi } from "@/lib/woovi";
@@ -247,6 +248,8 @@ export const criarPix = createServerFn({ method: "POST" })
       telefone?: string;
       /** Cupom (recuperação ou campanha). Só o CÓDIGO: o desconto sai de `cupom.ts`, daqui. */
       cupom?: string;
+      /** Teste `natal_pacote`: marcou "mais uma música". Só o SIM; o preço sai de `bump.ts`. */
+      musicaExtra?: boolean;
     }) => data,
   )
   .handler(async ({ data }): Promise<ResultadoPix> => {
@@ -386,7 +389,21 @@ export const criarPix = createServerFn({ method: "POST" })
         ? await conviteDaCompra(db, { attribution: quiz.attribution, email: emailDaVenda, locale })
         : null;
     const descontoConvite = convite ? descontoDoConvite(base) : 0;
-    const valorCentavos = valorComItem(base - descontoConvite, item);
+    // TESTE `natal_pacote`: a música a mais soma por cima de tudo (item,
+    // cupom, convite), sem desconto. Só com a linha ativa e o braço B do quiz
+    // (`natal-pacote.ts`); a linha só é lida quando ela marcou.
+    const ativoNatal =
+      data.musicaExtra === true
+        ? (await db.from("experimentos").select("ativo").eq("id", EXP_NATAL_PACOTE).maybeSingle()).data
+            ?.ativo === true
+        : false;
+    const musicaExtra = aceitaMusicaExtra({
+      pediu: data.musicaExtra,
+      ativo: ativoNatal,
+      attribution: quiz.attribution,
+      locale,
+    });
+    const valorCentavos = valorComMusicaExtra(valorComItem(base - descontoConvite, item), musicaExtra);
 
     // A REFERÊNCIA É A CHAVE DE IDEMPOTÊNCIA, e por isso é o id do quiz e não
     // um aleatório: duplo-clique, reload e voltar-e-avançar devolvem A MESMA
@@ -406,7 +423,13 @@ export const criarPix = createServerFn({ method: "POST" })
     // PIX de proposito, mas exige. O webhook agora recusa entregar de novo e
     // avisa o dono pra devolver, em vez de mandar dois presentes e a pessoa
     // descobrir a cobranca dobrada no extrato.
-    const referencia = referenciaComItem(String(quiz.id), item, Boolean(convite), Boolean(cupomAplicado));
+    const referencia = referenciaComItem(
+      String(quiz.id),
+      item,
+      Boolean(convite),
+      Boolean(cupomAplicado),
+      musicaExtra,
+    );
 
     // ── O CPF, QUANDO O GATEWAY PEDE ─────────────────────────
     //
@@ -592,6 +615,9 @@ export const criarPix = createServerFn({ method: "POST" })
         ...(cupomAplicado ? { cupom: cupomAplicado } : {}),
         bump_quadro: item ? BUMPS[item].quadro : false,
         bump_video: item ? BUMPS[item].video : false,
+        // Só quando levou, como o convite: o PIX de quem não marcou nunca
+        // depende da coluna existir.
+        ...(musicaExtra ? { bump_musica: true } : {}),
         taxa_centavos: cobranca.taxaCentavos,
         quiz_response_id: quiz.id,
         musica_id: musica.id,

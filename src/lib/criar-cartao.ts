@@ -4,7 +4,8 @@ import { getRequestHeader } from "@tanstack/react-start/server";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { asaas } from "@/lib/asaas";
 import { ErroGateway, type DadosCartao, type TitularCartao } from "@/lib/gateway-cartao";
-import { BUMPS, ehItemBump, valorComItem, type ItemBump } from "@/lib/bump";
+import { BUMPS, ehItemBump, valorComItem, valorComMusicaExtra, type ItemBump } from "@/lib/bump";
+import { EXP_NATAL_PACOTE, aceitaMusicaExtra } from "@/lib/natal-pacote";
 import { centavosComCupom, codigoAplicado } from "@/lib/cupom";
 import { emailPlausivel, semPontoNoFim } from "@/lib/email-limpo";
 import { musicaDoQuiz, refazerSeFaltou, mandarEmailDeEntrega } from "../../api/lib/entrega";
@@ -167,6 +168,8 @@ export const cobrarCartao = createServerFn({ method: "POST" })
       titular: TitularCartao;
       /** Cupom (recuperação ou campanha; só o código, o desconto sai de `cupom.ts`). */
       cupom?: string;
+      /** Teste `natal_pacote`: marcou "mais uma música" na folha. Só o SIM. */
+      musicaExtra?: boolean;
     }) => data,
   )
   .handler(async ({ data }): Promise<ResultadoCartao> => {
@@ -253,7 +256,19 @@ export const cobrarCartao = createServerFn({ method: "POST" })
           })
         : null;
     const descontoConvite = convite ? descontoDoConvite(base) : 0;
-    const valorCentavos = valorComItem(base - descontoConvite, item);
+    // TESTE `natal_pacote`: mesma conta do PIX (`criar-pix.ts`).
+    const ativoNatal =
+      data.musicaExtra === true
+        ? (await db.from("experimentos").select("ativo").eq("id", EXP_NATAL_PACOTE).maybeSingle()).data
+            ?.ativo === true
+        : false;
+    const musicaExtra = aceitaMusicaExtra({
+      pediu: data.musicaExtra,
+      ativo: ativoNatal,
+      attribution: quiz.attribution,
+      locale: quiz.locale as string | null,
+    });
+    const valorCentavos = valorComMusicaExtra(valorComItem(base - descontoConvite, item), musicaExtra);
 
     const ip = ipDoPagador();
     // SEM IP NÃO TENTA. O Asaas exige o campo, e mandar o IP do servidor é
@@ -374,6 +389,7 @@ export const cobrarCartao = createServerFn({ method: "POST" })
         ...(cupomAplicado ? { cupom: cupomAplicado } : {}),
         bump_quadro: item ? BUMPS[item].quadro : false,
         bump_video: item ? BUMPS[item].video : false,
+        ...(musicaExtra ? { bump_musica: true } : {}),
         quiz_response_id: quiz.id,
         musica_id: musica.id,
         // `paid_at` SÓ NA PRIMEIRA VEZ. Ver o bloco abaixo.
@@ -442,13 +458,14 @@ export const cobrarCartao = createServerFn({ method: "POST" })
     // pago: se o bump não for liberado AQUI, não é liberado nunca. Foi o que
     // aconteceu com os 10 bumps pagos no cartão até 30/09. Mesmo módulo do
     // webhook, idempotente, então os dois podem chamar a mesma venda.
-    if (r.confirmado && item) {
+    if (r.confirmado && (item || musicaExtra)) {
       const erros = await liberarItensDoBump(db, {
         email: emailDaVenda,
         pedidoId: (gravado as { id?: string } | null)?.id ?? null,
         musicaId: musica.id,
-        video: BUMPS[item].video,
-        quadro: BUMPS[item].quadro,
+        video: item ? BUMPS[item].video : false,
+        quadro: item ? BUMPS[item].quadro : false,
+        musica: musicaExtra,
       });
       if (erros.length) {
         console.error("[cartao] bump pago e NÃO liberado:", erros.join(" | "), r.idExterno);

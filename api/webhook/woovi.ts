@@ -24,7 +24,12 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { createClient } from "@supabase/supabase-js";
 import { woovi, assinaturaWooviConfere } from "../../src/lib/woovi.js";
 import { musicaDoQuiz, refazerSeFaltou, mandarEmailDeEntrega } from "../lib/entrega.js";
-import { creditarUpsell, liberarVideoDoBump } from "../lib/creditar-upsell.js";
+import {
+  creditarMusicaExtra,
+  creditarUpsell,
+  levouMusicaExtra,
+  liberarVideoDoBump,
+} from "../lib/creditar-upsell.js";
 import { oQueLeva } from "../../src/lib/bump.js";
 import { enviarVendaUtmify } from "../lib/utmify.js";
 import { venderNoTiktok } from "../lib/tiktok-eventos.js";
@@ -507,6 +512,19 @@ export default async function handler(req: Req, res: Res) {
         `<p>O quadro veio junto no PIX e o direito nao foi criado:` +
           ` ${erroQuadro.message}<br>${email} Â· ${correlationID}</p>` +
           `<p>Ela pagou e o painel nao vai mostrar o quadro pra montar.</p>`,
+      );
+    }
+  }
+
+  // A música a mais (teste `natal_pacote`): vira crédito. Pela referência
+  // (`:m`) ou pela coluna, lida à parte (`levouMusicaExtra`).
+  if (await levouMusicaExtra(sb, { pedidoId: pedidoDaVenda?.id ?? null, referencia: correlationID })) {
+    const erroMusica = await creditarMusicaExtra(sb, { email, pedidoId: pedidoDaVenda?.id ?? null });
+    if (erroMusica) {
+      await auditar(sb, "woovi_musica_extra_nao_creditada", { correlationID, erro: erroMusica });
+      await alertarDono(
+        "Musica a mais paga no PIX e NAO creditada",
+        `<p>O credito da musica a mais nao foi criado: ${erroMusica}<br>${email} · ${correlationID}</p>`,
       );
     }
   }

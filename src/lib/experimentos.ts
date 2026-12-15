@@ -523,6 +523,15 @@ export const EXPERIMENTOS: Experimento[] = [
     ativo: false,
     nota: "SERENATA, 15/12. A = /obrigado de sempre (vídeo só no editor, R$ 24,90). B = cartão abaixo do 'Ouvir minha música completa' com o vídeo por R$ 19,90 só nesta tela; o servidor confere braço do quiz, música paga há menos de 2h e sem vídeo. Ler por RECEITA DE VÍDEO POR COMPRADOR EXPOSTO em 7 dias (video_agora_exposto), somando o vídeo comprado depois no editor. Pós-compra: no POS_COMPRA do vigiaExperimento.",
   },
+  {
+    // SÓ SERENATA, a folha do PIX/cartão. Ver `natal-pacote.ts`.
+    id: "natal_pacote",
+    variantes: ["A", "B"],
+    peso: [1, 1],
+    // NUNCA `true` aqui: quem liga é a linha da tabela `experimentos`.
+    ativo: false,
+    nota: "SERENATA, 15/12. Pacote de Natal na folha do pagamento. A = a folha de hoje. B = caixinha desmarcada 'Levar mais uma música pra outra pessoa' (+R$ 24, de R$ 38), que vira 1 CRÉDITO (o mesmo do pacote extra de R$ 28), usado pelo 'Quem é a próxima?' da /obrigado e do editor. Independente da escada, do quadro e do cupom (soma por cima). O servidor só soma com a linha ativa, braço B no quiz (attribution.exp.natal_pacote) e funil pt. Exposto: natal_pacote_exposto (braco), uma vez por sessão, nos DOIS braços; natal_pacote_marcou (marcado). Ler por RECEITA POR SESSÃO EXPOSTA (pedido pago do quiz, valor inteiro), com % que marca e extras por comprador ao lado. Pós-clique: no POS_COMPRA do vigiaExperimento.",
+  },
 ];
 
 /**

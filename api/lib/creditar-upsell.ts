@@ -23,6 +23,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { literalLike } from "../../src/lib/sql-like.js";
 import { statusDoVideoNovo } from "../../src/lib/video-agora.js";
+import { musicaExtraDaReferencia } from "../../src/lib/bump.js";
 
 export type OfertaPaga = { id: string; creditos: number };
 
@@ -201,7 +202,15 @@ export async function liberarVideoDoBump(
  */
 export async function liberarItensDoBump(
   sb: SupabaseClient,
-  args: { email: string; pedidoId: string | null; musicaId: string | null; video: boolean; quadro: boolean },
+  args: {
+    email: string;
+    pedidoId: string | null;
+    musicaId: string | null;
+    video: boolean;
+    quadro: boolean;
+    /** Teste `natal_pacote`: a música a mais vira um crédito. */
+    musica?: boolean;
+  },
 ): Promise<string[]> {
   const erros: string[] = [];
   if (args.video) {
@@ -212,5 +221,48 @@ export async function liberarItensDoBump(
     const { error } = await sb.from("quadros").insert({ email: args.email, pedido_id: args.pedidoId });
     if (error && error.code !== "23505") erros.push(`quadro: ${error.message}`);
   }
+  if (args.musica) {
+    const e = await creditarMusicaExtra(sb, args);
+    if (e) erros.push(`música a mais: ${e}`);
+  }
   return erros;
+}
+
+/**
+ * A MÚSICA A MAIS DO CHECKOUT (teste `natal_pacote`, `natal-pacote.ts`).
+ *
+ * Vira um crédito, o mesmo do pacote extra: uma música nova completa, usada
+ * pelo "Quem é a próxima?" da /obrigado e do editor. `creditos_um_por_pedido`
+ * faz o reenvio do mesmo pagamento bater no 23505 (já creditado).
+ */
+export async function creditarMusicaExtra(
+  sb: SupabaseClient,
+  args: { email: string; pedidoId: string | null },
+): Promise<string | null> {
+  const { error } = await sb.from("creditos").insert({
+    email: args.email,
+    quantidade: 1,
+    origem: "compra",
+    pedido_id: args.pedidoId,
+    nota: { oferta: "bump_musica" },
+  });
+  if (error && error.code !== "23505") return error.message;
+  return null;
+}
+
+/**
+ * Este pagamento levou a música a mais? Pela referência (`:m`, que só o
+ * servidor escreve, junto com os R$ 24 que o webhook já conferiu) ou pela
+ * coluna do pedido. A coluna é lida À PARTE e o erro vira "não": antes da
+ * migration ela não existe, e um select com ela derrubaria o webhook inteiro.
+ */
+export async function levouMusicaExtra(
+  sb: SupabaseClient,
+  args: { pedidoId: string | null; referencia?: string | null },
+): Promise<boolean> {
+  if (musicaExtraDaReferencia(args.referencia)) return true;
+  if (!args.pedidoId) return false;
+  const { data, error } = await sb.from("pedidos").select("bump_musica").eq("id", args.pedidoId).maybeSingle();
+  if (error) return false;
+  return (data as { bump_musica?: boolean } | null)?.bump_musica === true;
 }

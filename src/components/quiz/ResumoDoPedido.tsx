@@ -13,7 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { GARANTIA } from "@/lib/garantia";
 import { IdentificacaoDoVendedor } from "@/components/quiz/IdentificacaoDoVendedor";
-import { BUMPS, TEXTO_BUMP, type ItemBump } from "@/lib/bump";
+import { BUMPS, MUSICA_EXTRA, TEXTO_BUMP, TEXTO_MUSICA_EXTRA, type ItemBump } from "@/lib/bump";
 import { mascaraTelefone, telefoneValido } from "@/lib/telefone";
 import { varianteDe } from "@/lib/experimentos";
 import { sugerirEmail } from "@/lib/email-typo";
@@ -75,6 +75,8 @@ export function ResumoDoPedido({
   braco = "A",
   cpfInicial = "",
   extras,
+  musicaExtra = null,
+  aoTrocarMusicaExtra,
 }: {
   /** Pra quem é o presente. */
   nome: string;
@@ -107,6 +109,12 @@ export function ResumoDoPedido({
   cpfInicial?: string;
   /** Teste `oferta_escada`: o que o plano escolhido soma à lista do que vem. */
   extras?: string[];
+  /**
+   * Teste `natal_pacote`: a caixinha da música a mais. `null` desliga (braço A
+   * e fora do teste); senão é "está marcada". Independente do `quadro`.
+   */
+  musicaExtra?: boolean | null;
+  aoTrocarMusicaExtra?: (v: boolean) => void;
 }) {
   const [valor, setValor] = useState(email);
   const [editando, setEditando] = useState(false);
@@ -145,7 +153,10 @@ export function ResumoDoPedido({
   const [tentouPagar, setTentouPagar] = useState(false);
   const campoCpf = useRef<HTMLInputElement | null>(null);
   const [abriuRecebo, setAbriuRecebo] = useState(false);
-  const totalTexto = quadro === true ? reais(precoBase + precoDoItem(item)) : precoTexto;
+  // A música a mais (`natal_pacote`) soma por cima do item, se houver.
+  const extraNatal = musicaExtra === true ? MUSICA_EXTRA.centavos / 100 : 0;
+  const totalNumero = precoBase + (quadro === true ? precoDoItem(item) : 0) + extraNatal;
+  const totalTexto = quadro === true || extraNatal ? reais(totalNumero) : precoTexto;
 
   function confirmar() {
     // ── BOTÃO MORTO NÃO EXPLICA NADA ──────────────────
@@ -413,9 +424,44 @@ export function ResumoDoPedido({
     </button>
   );
 
-  const blocoTotal = quadro === true && (
+  /* ── A MÚSICA A MAIS (teste `natal_pacote`) ────────────────
+     Mesmo desenho da caixinha de cima, e pelo mesmo motivo: desmarcada,
+     uma linha, sem segundo passo. Vira crédito, então nada é cobrado
+     antes de existir. */
+  const blocoMusicaExtra = musicaExtra !== null && aoTrocarMusicaExtra && (
+    <button
+      type="button"
+      onClick={() => aoTrocarMusicaExtra(!musicaExtra)}
+      aria-pressed={musicaExtra}
+      className={`flex w-full items-start gap-3 rounded-2xl border px-4 py-3 text-left transition-colors ${
+        musicaExtra ? "border-primary/50 bg-primary/5" : "border-primary/15"
+      }`}
+    >
+      <span
+        className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${
+          musicaExtra ? "border-primary bg-primary text-primary-foreground" : "border-primary/30"
+        }`}
+      >
+        {musicaExtra && <Check className="h-3.5 w-3.5" />}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="flex items-baseline justify-between gap-2">
+          <span className="text-sm font-medium">{TEXTO_MUSICA_EXTRA.titulo}</span>
+          <span className="shrink-0 text-right">
+            <span className="mr-1.5 text-xs text-muted-foreground line-through">{TEXTO_MUSICA_EXTRA.de}</span>
+            <span className="text-sm font-semibold text-primary">+ {reais(MUSICA_EXTRA.centavos / 100)}</span>
+          </span>
+        </span>
+        <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">
+          {TEXTO_MUSICA_EXTRA.sub}
+        </span>
+      </span>
+    </button>
+  );
+
+  const blocoTotal = (quadro === true || extraNatal > 0) && (
     <p className="text-center text-sm text-muted-foreground">
-      Total: <span className="font-semibold text-foreground">{reais(precoBase + precoDoItem(item))}</span>
+      Total: <span className="font-semibold text-foreground">{reais(totalNumero)}</span>
     </p>
   );
 
@@ -503,6 +549,8 @@ export function ResumoDoPedido({
 
         {blocoBump}
 
+        {blocoMusicaExtra}
+
         {blocoTotal}
 
         <div
@@ -555,6 +603,8 @@ export function ResumoDoPedido({
       {blocoWhats}
 
       {blocoBump}
+
+      {blocoMusicaExtra}
 
       {blocoTotal}
 

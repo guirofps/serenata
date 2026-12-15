@@ -30,7 +30,12 @@ import { asaas } from "../../src/lib/asaas.js";
 import { segredoConfere } from "../lib/segredo.js";
 import { musicaDoQuiz, refazerSeFaltou, mandarEmailDeEntrega } from "../lib/entrega.js";
 import { subirVendaTiktok } from "../lib/pos-pagamento.js";
-import { creditarUpsell, liberarItensDoBump } from "../lib/creditar-upsell.js";
+import {
+  creditarMusicaExtra,
+  creditarUpsell,
+  levouMusicaExtra,
+  liberarItensDoBump,
+} from "../lib/creditar-upsell.js";
 import { ofertaDaReferencia } from "../../src/lib/creditos.js";
 import { valorAceitoNoUpsell, type Alvo } from "../../src/lib/cupom.js";
 import { centavosDoVideoDaMusica } from "../../src/lib/preco-video.js";
@@ -557,6 +562,21 @@ export default async function handler(req: Req, res: Res) {
     });
     if (erros.length) {
       await alertarDono("Bump pago e NAO liberado", `<p>${erros.join("<br>")}<br>${existente.email} · ${paymentId}</p>`);
+    }
+  }
+
+  // A música a mais (teste `natal_pacote`): vira crédito. Pela referência
+  // (`:m`, no PIX) ou pela coluna (o cartão grava a coluna), lida à parte.
+  if (
+    existente?.email &&
+    (await levouMusicaExtra(sb, { pedidoId: pedido?.id ?? null, referencia: status.referencia ?? null }))
+  ) {
+    const erroMusica = await creditarMusicaExtra(sb, { email: existente.email, pedidoId: pedido?.id ?? null });
+    if (erroMusica) {
+      await alertarDono(
+        "Musica a mais paga e NAO creditada",
+        `<p>${erroMusica}<br>${existente.email} · ${paymentId}</p><p>Liberar o crédito à mão.</p>`,
+      );
     }
   }
 

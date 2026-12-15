@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { criarPix, type ResultadoPix } from "@/lib/criar-pix";
-import { BUMPS, itemDoBraco, type ItemBump } from "@/lib/bump";
+import { BUMPS, MUSICA_EXTRA, itemDoBraco, type ItemBump } from "@/lib/bump";
 import { extrasDoItem } from "@/lib/oferta-escada";
-import { varianteDe, FORA } from "@/lib/experimentos";
+import { configAtual, varianteDe, FORA } from "@/lib/experimentos";
+import { EXP_NATAL_PACOTE, natalPacoteNaFolha } from "@/lib/natal-pacote";
 import { cobrarCartao } from "@/lib/criar-cartao";
 import { FormularioCartao } from "@/components/quiz/FormularioCartao";
 
@@ -10,7 +11,7 @@ import { FormularioCartao } from "@/components/quiz/FormularioCartao";
 const reais = (v: number) => `R$ ${v.toFixed(2).replace(".", ",").replace(/,00$/, "")}`;
 import { getOrCreateSessionId } from "@/lib/session-context";
 import { useQuizStore } from "@/lib/quiz-store";
-import { trackEvent } from "@/lib/track";
+import { trackEvent, trackEventOnce } from "@/lib/track";
 import { usePausarVideosAtras, useVoltarFechaAFolha } from "@/lib/folha-pagamento";
 import { guardarTransacao } from "@/lib/google-ads";
 import { pagamentoGa4 } from "@/lib/ga4";
@@ -194,6 +195,23 @@ export function PixTransparente({
   const itemBump = itemDoBraco(bracoBump === FORA ? "fora" : bracoBump);
   const bumpLigado = itemBump !== null;
 
+  // ── TESTE `natal_pacote` (15/12, `natal-pacote.ts`) ──────────────
+  //
+  // B = a caixinha "levar mais uma música pra outra pessoa" (+R$ 24, vira
+  // crédito). Independente do item acima: pode vir junto com a escada, com o
+  // quadro e com cupom. Esta folha só existe no funil pt. Lido uma vez por
+  // abertura. A exposição sai nos DOIS braços, uma vez por sessão, só com o
+  // teste ligado (desligado, todo mundo cai no controle e o evento seria ruído).
+  const [bracoNatal] = useState(() => varianteDe(EXP_NATAL_PACOTE));
+  const natalLigado = natalPacoteNaFolha(bracoNatal === FORA ? null : bracoNatal, "pt");
+  const [musicaExtra, setMusicaExtra] = useState(false);
+  useEffect(() => {
+    if (pixInicial || bracoNatal === FORA) return;
+    if (!configAtual().find((e) => e.id === EXP_NATAL_PACOTE)?.ativo) return;
+    void trackEventOnce("natal_pacote_exposto", "v1", { braco: bracoNatal });
+  }, [bracoNatal]);
+  const extraDoNatal = musicaExtra ? MUSICA_EXTRA.centavos / 100 : 0;
+
   // ── O CARTÃO NA NOSSA TELA ───────────────────────────────────────
   //
   // Atrás de experimento com peso 0: em produção ninguém cai aqui, e o botão
@@ -258,6 +276,7 @@ export function PixTransparente({
           cartao: dados.cartao,
           titular: dados.titular,
           cupom,
+          musicaExtra: natalLigado && musicaExtra,
         },
       });
       if (r.ok) {
@@ -334,6 +353,8 @@ export function PixTransparente({
           cpf,
           telefone: telefoneFinal,
           cupom,
+          // Teste `natal_pacote`: só o SIM; o servidor confere braço e linha.
+          musicaExtra: natalLigado && musicaExtra,
         },
       });
       if (!r.ok) {
@@ -367,6 +388,7 @@ export function PixTransparente({
         quadro,
         bump: bumpItem,
         braco,
+        ...(natalLigado ? { musica_extra: musicaExtra } : {}),
       });
       // No GA4 como `add_payment_info`. O payload acima é em CENTAVOS e a
       // função quer unidade cheia: a divisão mora aqui, onde a unidade é
@@ -385,7 +407,16 @@ export function PixTransparente({
     return (
       <FormularioCartao
         precoTexto={
-          itemFixo ? valorTexto : bumpItem ? reaisTotal(valorBase + BUMPS[bumpItem].centavos / 100) : valorTexto
+          // A música a mais (`natal_pacote`) soma por cima de qualquer item.
+          natalLigado && musicaExtra
+            ? reaisTotal(
+                valorBase + (!itemFixo && bumpItem ? BUMPS[bumpItem].centavos / 100 : 0) + extraDoNatal,
+              )
+            : itemFixo
+              ? valorTexto
+              : bumpItem
+                ? reaisTotal(valorBase + BUMPS[bumpItem].centavos / 100)
+                : valorTexto
         }
         emailDoQuiz={email}
         telefoneDoQuiz={useQuizStore.getState().whatsapp}
@@ -494,6 +525,11 @@ export function PixTransparente({
       aoTrocarQuadro={(v) => {
         setQuadro(v);
         trackEvent("bump_quadro_marcou", { marcado: v, item: itemBump });
+      }}
+      musicaExtra={natalLigado ? musicaExtra : null}
+      aoTrocarMusicaExtra={(v) => {
+        setMusicaExtra(v);
+        trackEvent("natal_pacote_marcou", { marcado: v });
       }}
       braco={braco}
       cpfInicial={cpfLembrado}

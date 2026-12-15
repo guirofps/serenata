@@ -37,7 +37,12 @@ import { segredoConfere } from "./lib/segredo.js";
 import { musicaDoQuiz, refazerSeFaltou, mandarEmailDeEntrega } from "./lib/entrega.js";
 import { woovi } from "../src/lib/woovi.js";
 import { asaasPix, consultarPorReferencia, pagoEmParaPaidAt } from "../src/lib/asaas-pix.js";
-import { creditarUpsell, liberarItensDoBump } from "./lib/creditar-upsell.js";
+import {
+  creditarMusicaExtra,
+  creditarUpsell,
+  levouMusicaExtra,
+  liberarItensDoBump,
+} from "./lib/creditar-upsell.js";
 import { subirVendaTiktok } from "./lib/pos-pagamento.js";
 import { ofertaDaReferencia } from "../src/lib/creditos.js";
 import { donosMais } from "../src/lib/donos.js";
@@ -358,6 +363,25 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
           }
         } catch (err) {
           console.error(`[vigia-pagamento] bump falhou em ${p.payment_id}:`, err);
+        }
+      }
+
+      // A música a mais (teste `natal_pacote`): o mesmo crédito do webhook.
+      // Referência da Woovi = o payment_id sem o prefixo; no Asaas, a coluna.
+      if (p.email) {
+        try {
+          const ref = String(p.payment_id).replace(/^woovi:/, "");
+          if (await levouMusicaExtra(sb, { pedidoId: p.id, referencia: ref })) {
+            const erroMusica = await creditarMusicaExtra(sb, { email: p.email, pedidoId: p.id });
+            if (erroMusica) {
+              await avisarDonos({
+                assunto: "Musica a mais paga e NAO creditada (vigia de pagamento)",
+                html: `<p>${erroMusica}<br>${p.email} · ${p.payment_id}</p>`,
+              });
+            }
+          }
+        } catch (err) {
+          console.error(`[vigia-pagamento] música a mais falhou em ${p.payment_id}:`, err);
         }
       }
       if (p.gateway === "asaas") {

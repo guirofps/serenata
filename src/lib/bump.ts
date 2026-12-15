@@ -80,8 +80,37 @@ export function referenciaComItem(
   item: ItemBump | null,
   convite = false,
   cupom = false,
+  musicaExtra = false,
 ): string {
-  return `serenata:${quizId}${item ? `:${BUMPS[item].sufixo}` : ""}${convite ? ":i" : ""}${cupom ? ":d" : ""}`;
+  return `serenata:${quizId}${item ? `:${BUMPS[item].sufixo}` : ""}${musicaExtra ? `:${MUSICA_EXTRA.sufixo}` : ""}${convite ? ":i" : ""}${cupom ? ":d" : ""}`;
+}
+
+// ── A MÚSICA A MAIS (teste `natal_pacote`, 15/12, `natal-pacote.ts`) ──
+//
+// Fora do `ItemBump` DE PROPÓSITO: o slot do item já é da escada
+// (`oferta_escada`) e do quadro/vídeo, e a música a mais pode vir JUNTO com
+// qualquer um deles e com cupom. Vira CRÉDITO (uma música nova completa, a
+// mesma coisa que o pacote extra de R$ 28 dá), não produto: nada é cobrado
+// antes de existir, porque o crédito é uma promessa que a gente controla.
+//
+// Sufixo próprio (`:m`) pelo mesmo motivo dos outros: a Woovi recusa
+// reaproveitar um correlationID com outro valor.
+export const MUSICA_EXTRA = { centavos: 2400, sufixo: "m" } as const;
+
+/** O valor final com a música a mais somada (ou não). */
+export function valorComMusicaExtra(centavos: number, musicaExtra: boolean): number {
+  return centavos + (musicaExtra ? MUSICA_EXTRA.centavos : 0);
+}
+
+/**
+ * A referência carrega a música a mais? (`serenata:<id>:m`, `serenata:<id>:e:m:d`,
+ * com ou sem o `:r2` da recobrança.) Só olha os segmentos DEPOIS do id.
+ */
+export function musicaExtraDaReferencia(ref: string | null | undefined): boolean {
+  if (!ref) return false;
+  const m = /^serenata:[^:]+((?::[a-z0-9]+)*)$/.exec(ref);
+  if (!m) return false;
+  return m[1].split(":").includes(MUSICA_EXTRA.sufixo);
 }
 
 /**
@@ -133,4 +162,15 @@ export const TEXTO_BUMP: Record<ItemBump, { titulo: string; sub: string; de?: st
     titulo: "O presente completo",
     sub: "O vídeo com as fotos e o quadro pra imprimir, juntos com a música.",
   },
+};
+
+/**
+ * A caixinha da música a mais. O "de R$ 38" é verdade: é o preço da música no
+ * funil (`PRECO_CHEIO` em `creditos.ts`). Sem prazo e sem contagem: o Natal é
+ * o motivo, não a pressão.
+ */
+export const TEXTO_MUSICA_EXTRA = {
+  titulo: "Levar mais uma música pra outra pessoa",
+  sub: "Presente de Natal pra mais alguém: uma música nova e completa, com a história dessa pessoa. Você cria quando quiser. Sai no mesmo pagamento.",
+  de: "R$ 38",
 };

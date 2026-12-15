@@ -77,6 +77,7 @@ const POS_COMPRA = new Set([
   "curp_depois",
   "roleta_checkout",
   "video_agora",
+  "natal_pacote",
 ]);
 
 type Ev = { session_id: string; event_name: string; event_data: Record<string, unknown> | null };
