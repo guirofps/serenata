@@ -12,18 +12,28 @@ import {
   opcoesDaRelacao,
   quizToqueLigado,
   quizToqueVale,
+  rotuloVerMais,
 } from "@/lib/quiz-toque";
 
 const fluxo = quizFlow("pt", null, new Date("2026-08-01T12:00:00-03:00"));
 const passo = (id: string): FlowStep => fluxo.find((s) => s.id === id)!;
 
 describe("teste quiz_toque: quem entra", () => {
-  it("só o funil pt da Serenata, sem tema", () => {
+  it("o funil pt da Serenata e os funis en e es da Ballad, sempre sem tema", () => {
     expect(quizToqueVale("pt", null, false)).toBe(true);
     expect(quizToqueVale("pt", "gospel", false)).toBe(false);
     expect(quizToqueVale("es", null, false)).toBe(false);
     expect(quizToqueVale("en", null, false)).toBe(false);
     expect(quizToqueVale("pt", null, true)).toBe(false);
+    expect(quizToqueVale("en", null, true)).toBe(true);
+    expect(quizToqueVale("es", null, true)).toBe(true);
+    expect(quizToqueVale("en", "gospel", true)).toBe(false);
+  });
+
+  it("o chip de abrir a lista no idioma do funil", () => {
+    expect(rotuloVerMais("pt")).toBe("Ver mais");
+    expect(rotuloVerMais("en")).toBe("See more");
+    expect(rotuloVerMais("es")).toBe("Ver más");
   });
 
   it("o braço liga pela INICIAL: B2 continua ligado, A, fora e vazio não", () => {
@@ -37,6 +47,8 @@ describe("teste quiz_toque: quem entra", () => {
     expect(quizToqueLigado("B", "pt", "gospel", false)).toBe(false);
     expect(quizToqueLigado("B", "es", null, false)).toBe(false);
     expect(quizToqueLigado("B", "pt", null, true)).toBe(false);
+    expect(quizToqueLigado("B", "en", null, true)).toBe(true);
+    expect(quizToqueLigado("A", "es", null, true)).toBe(false);
   });
 
   it("a exposição só sai com o teste rodando (carimbo no <html>), nos dois braços", () => {

@@ -61,9 +61,19 @@ export const VISIVEIS_NA_RELACAO = 6;
 /** Quanto o chip fica aceso antes de a tela trocar. */
 export const ESPERA_DO_TOQUE_MS = 250;
 
-/** Funil pt da Serenata, sem tema. Fora disso o teste não existe. */
+/**
+ * Funil pt da Serenata e, desde 15/12 (Ralph: "aplica todos esses testes ab
+ * novos na ballad tb"), os funis en e es da Ballad. Sempre sem tema (a porta
+ * cristã tem camada própria). O `/es` da Serenata fica fora.
+ */
 export function quizToqueVale(locale: Locale | string, tema: Tema | null | undefined, ballad: boolean): boolean {
-  return locale === "pt" && !tema && !ballad;
+  if (tema) return false;
+  return ballad ? locale === "en" || locale === "es" : locale === "pt";
+}
+
+/** O chip que abre o resto da lista do "pra quem". */
+export function rotuloVerMais(locale: Locale | string): string {
+  return locale === "en" ? "See more" : locale === "es" ? "Ver más" : "Ver mais";
 }
 
 /** Pela inicial: renomear B -> B2 pra desgrudar sorteados não desliga em silêncio. */

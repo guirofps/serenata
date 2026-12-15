@@ -41,6 +41,15 @@ export const EXP_VIDEO_AGORA = "video_agora";
 /** O que a folha da /obrigado manda pro servidor. Só diz de onde veio, nunca quanto. */
 export const ORIGEM_VIDEO_AGORA = "video_agora";
 export const VIDEO_AGORA_CENTAVOS = 1990;
+/**
+ * BALLAD (15/12, Ralph: "aplica todos esses testes ab novos na ballad tb"; US$ 9
+ * escolhido por ele contra os US$ 12 de sempre). É a CHAVE em centavos de dólar
+ * da tabela de cada país (`mercados.ts`, `precos[900]`): o caixa cobra o preço
+ * de loja do país, e o pedido grava o dólar do que se cobrou, como a música.
+ */
+export const VIDEO_AGORA_USD_CENTAVOS = 900;
+/** O vídeo de sempre na Ballad, a mesma chave (`creditos.ts`, `precoUsd` 12). */
+const VIDEO_BALLAD_USD_CENTAVOS = 1200;
 /** Quanto tempo depois de pagar a música a /obrigado ainda conta como "esta tela". */
 export const JANELA_VIDEO_AGORA_MS = 2 * 3600_000;
 
@@ -90,12 +99,14 @@ export function decidirVideoAgora(f: FatosVideoAgora): DecisaoVideoAgora {
   const naJanela = Number.isFinite(desde) && desde >= -60_000 && desde <= JANELA_VIDEO_AGORA_MS;
   // Com um cupom que já desconta o vídeo, "R$ 19,90 só aqui, depois R$ 24,90"
   // deixaria de ser verdade pra essa pessoa (METADE daria R$ 12,45 no editor).
+  const normal = f.ballad ? VIDEO_BALLAD_USD_CENTAVOS : VIDEO_A_CENTAVOS;
   const cupomNoVideo = f.cupons.some(
-    (c) => Boolean(c) && centavosComCupom(VIDEO_A_CENTAVOS, c, f.agora, "video") < VIDEO_A_CENTAVOS,
+    (c) => Boolean(c) && centavosComCupom(normal, c, f.agora, "video") < normal,
   );
+  // Serenata: o funil pt. Ballad (15/12): os funis en e es.
+  const idiomaCerto = f.ballad ? f.locale === "en" || f.locale === "es" : f.locale === "pt";
   const elegivel =
-    !f.ballad &&
-    f.locale === "pt" &&
+    idiomaCerto &&
     f.ativo &&
     braco !== null &&
     naJanela &&
@@ -103,7 +114,8 @@ export function decidirVideoAgora(f: FatosVideoAgora): DecisaoVideoAgora {
     !f.temVideo &&
     !f.bumpVideo &&
     !cupomNoVideo;
-  return { elegivel, braco, centavos: elegivel && braco === "B" ? VIDEO_AGORA_CENTAVOS : null };
+  const especial = f.ballad ? VIDEO_AGORA_USD_CENTAVOS : VIDEO_AGORA_CENTAVOS;
+  return { elegivel, braco, centavos: elegivel && braco === "B" ? especial : null };
 }
 
 /**
@@ -126,7 +138,7 @@ export async function decisaoVideoAgoraDaMusica(
   opcoes: { agora: Date; ballad: boolean; cupomDaTela?: string | null },
 ): Promise<DecisaoVideoAgora> {
   const fora: DecisaoVideoAgora = { elegivel: false, braco: null, centavos: null };
-  if (!musicaId || opcoes.ballad) return fora;
+  if (!musicaId) return fora;
   try {
     const { data: m } = await db
       .from("musicas")
@@ -189,7 +201,9 @@ export async function valorDoVideoNoUpsell(
     ballad: boolean;
   },
 ): Promise<{ valorCentavos: number; cupomAplicado: string | null; videoAgora: boolean }> {
-  if (args.origem === ORIGEM_VIDEO_AGORA && args.musicaId) {
+  // Só a Serenata cobra por aqui (PIX e cartão do Asaas). A Ballad cobra pelo
+  // Stripe e pela dLocal, que leem `decisaoVideoAgoraDaMusica` direto.
+  if (args.origem === ORIGEM_VIDEO_AGORA && args.musicaId && !args.ballad) {
     const d = await decisaoVideoAgoraDaMusica(db, args.musicaId, {
       agora: args.agora,
       ballad: args.ballad,

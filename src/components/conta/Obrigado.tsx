@@ -615,9 +615,10 @@ export function Obrigado({
             acima. No A nada aparece (o componente só registra a exposição).
             Quem decide elegibilidade, braço e preço é o servidor
             (`video-agora.ts`); daqui só sai a pergunta. Só Serenata e pt;
-            crédito e cortesia ficam de fora pelo servidor (sem dinheiro). */}
-        {locale === "pt" && !ehBallad() && presente?.tokenEdicao && (
-          <CartaoVideoAgora tokenEdicao={presente.tokenEdicao} className="mt-8" />
+            crédito e cortesia ficam de fora pelo servidor (sem dinheiro).
+            Ballad desde 15/12: inglês e espanhol, US$ 9. */}
+        {(ehBallad() ? locale === "en" || locale === "es" : locale === "pt") && presente?.tokenEdicao && (
+          <CartaoVideoAgora tokenEdicao={presente.tokenEdicao} className="mt-8" locale={locale} />
         )}
 
         {/* TESTE `outra_musica_24h` (08/10): no B, o cartão "Faça outra pra

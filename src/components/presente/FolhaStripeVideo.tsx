@@ -31,6 +31,7 @@ const TEXTOS = {
   en: {
     jaTem: "Your video is already on its way. It shows up right here when it's ready.",
     erro: "We couldn't open the payment right now. Please try again in a moment.",
+    expirou: "This price was only for right after your purchase. The video is still available in your song's editor.",
     fechar: "Close",
     titulo: (preco: string) => `Your gift video in HD · ${preco}`,
     seguro: "Secure one-time payment, no subscription",
@@ -40,6 +41,7 @@ const TEXTOS = {
   es: {
     jaTem: "Tu video ya viene en camino. Aparece aquí mismo cuando esté listo.",
     erro: "No pudimos abrir el pago en este momento. Inténtalo de nuevo en un momento.",
+    expirou: "Este precio era solo para justo después de tu compra. El video sigue disponible en el editor de tu canción.",
     fechar: "Cerrar",
     titulo: (preco: string) => `Tu video regalo en HD · ${preco}`,
     seguro: "Pago único y seguro, sin suscripción",
@@ -63,6 +65,7 @@ export function FolhaStripeVideo({
   aoFechar,
   locale = "en",
   oferta = "video",
+  origem,
 }: {
   tokenEdicao: string;
   precoTexto: string;
@@ -72,6 +75,8 @@ export function FolhaStripeVideo({
   locale?: string;
   /** O vídeo, ou a música extra (teste `extra_ballad`): o mesmo caixa. */
   oferta?: OfertaStripe;
+  /** De onde veio (teste `video_agora`): o servidor decide o preço por ela. */
+  origem?: string;
 }) {
   const base = locale === "es" ? TEXTOS.es : TEXTOS.en;
   const T = oferta === "extra" ? { ...base, titulo: TEXTO_EXTRA_BALLAD[locale === "es" ? "es" : "en"].folha } : base;
@@ -108,7 +113,7 @@ export function FolhaStripeVideo({
     setErroSemCartao(null);
     trackEvent("upsell_dlocal_click", { [`exp_${EXP_UPSELL_DLOCAL}`]: "B", oferta, pais });
     try {
-      const r = await criarUpsellDlocal({ data: { tokenEdicao, oferta } });
+      const r = await criarUpsellDlocal({ data: { tokenEdicao, oferta, origem } });
       if (r.ok) {
         try {
           localStorage.setItem(CHAVE_VOLTA_UPSELL, JSON.stringify({ tokenEdicao, oferta }));
@@ -119,7 +124,9 @@ export function FolhaStripeVideo({
         return;
       }
       trackEvent("upsell_dlocal_erro", { erro: r.erro, oferta });
-      setErroSemCartao(r.erro === "ja-tem" ? TEXTO_UPSELL_DLOCAL.jaTem : TEXTO_UPSELL_DLOCAL.erro);
+      setErroSemCartao(
+        r.erro === "ja-tem" ? TEXTO_UPSELL_DLOCAL.jaTem : r.erro === "oferta-expirada" ? TEXTOS.es.expirou : TEXTO_UPSELL_DLOCAL.erro,
+      );
     } catch {
       trackEvent("upsell_dlocal_erro", { erro: "rede", oferta });
       setErroSemCartao(TEXTO_UPSELL_DLOCAL.erro);
@@ -131,7 +138,7 @@ export function FolhaStripeVideo({
     let vivo = true;
     setErro(null);
     setClientSecret(null);
-    criarCheckoutVideoStripe({ data: { tokenEdicao, oferta, nonce: nonce.current } })
+    criarCheckoutVideoStripe({ data: { tokenEdicao, oferta, nonce: nonce.current, origem } })
       .then((r) => {
         if (!vivo) return;
         if (r.ok) {
@@ -141,7 +148,7 @@ export function FolhaStripeVideo({
           return;
         }
         trackEvent(`${ev}_erro`, { erro: r.erro });
-        setErro(r.erro === "ja-tem" ? T.jaTem : T.erro);
+        setErro(r.erro === "ja-tem" ? T.jaTem : r.erro === "oferta-expirada" ? T.expirou : T.erro);
       })
       .catch(() => {
         if (!vivo) return;

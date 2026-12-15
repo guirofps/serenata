@@ -9,6 +9,7 @@ import { marcarMoedaDoPedido } from "@/lib/pais-quiz";
 import { urlDoSite } from "@/lib/stripe-checkout";
 import { fichaServeAoVoltar, tipoPagamentoDlocal } from "@/lib/spei-destaque";
 import { bracoUpsellDlocal, orderIdUpsellDlocal, paisVendeUpsellDlocal, type OfertaDlocal } from "@/lib/upsell-dlocal";
+import { ORIGEM_VIDEO_AGORA, decisaoVideoAgoraDaMusica } from "@/lib/video-agora";
 import { confirmarPagamentoDlocal, dlocalApi, dlocalConfigurado, ErroDlocal, lerPagamentoDlocal } from "../../api/lib/dlocalgo";
 
 // VÍDEO E MÚSICA EXTRA PELA dLOCAL (teste `upsell_dlocal`, 01/11). A regra e o
@@ -28,12 +29,13 @@ const VALIDADE_DIAS = 3;
 
 export type ResultadoUpsellDlocal =
   | { ok: true; url: string; pagamentoId: string }
-  | { ok: false; erro: "indisponivel" | "sem-musica" | "nao-pago" | "ja-tem" | "falhou" };
+  | { ok: false; erro: "indisponivel" | "sem-musica" | "nao-pago" | "ja-tem" | "falhou" | "oferta-expirada" };
 
 export const criarUpsellDlocal = createServerFn({ method: "POST" })
-  .validator((data: { tokenEdicao: string; oferta?: OfertaDlocal }) => ({
+  .validator((data: { tokenEdicao: string; oferta?: OfertaDlocal; origem?: string | null }) => ({
     tokenEdicao: String(data?.tokenEdicao ?? "").slice(0, 100),
     oferta: (data?.oferta === "extra" ? "extra" : "video") as OfertaDlocal,
+    origem: data?.origem === ORIGEM_VIDEO_AGORA ? ORIGEM_VIDEO_AGORA : null,
   }))
   .handler(async ({ data }): Promise<ResultadoUpsellDlocal> => {
     const extra = data.oferta === "extra";
@@ -75,7 +77,14 @@ export const criarUpsellDlocal = createServerFn({ method: "POST" })
     // O vídeo e o crédito saem pelo e-mail: sem ele, não há a quem entregar.
     if (!email) return { ok: false, erro: "indisponivel" };
 
-    const centavos = Math.round(oferta.precoUsd * 100);
+    let centavos = Math.round(oferta.precoUsd * 100);
+    // TESTE `video_agora` (15/12): a mesma conferência do Stripe
+    // (`stripe-upsell.ts`). Com a origem e sem a confirmação, recusa.
+    if (!extra && data.origem === ORIGEM_VIDEO_AGORA) {
+      const d = await decisaoVideoAgoraDaMusica(db, m.id as string, { agora: new Date(), ballad: true });
+      if (!d.centavos) return { ok: false, erro: "oferta-expirada" };
+      centavos = d.centavos;
+    }
     const valorLocal = valorNaMoeda(mercado, centavos);
     const valorDoPedido = usdDe(mercado, valorLocal);
 

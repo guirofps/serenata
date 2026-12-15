@@ -19,7 +19,7 @@ const FORA: DecisaoVideoAgora = { elegivel: false, braco: null, centavos: null }
 export const ofertaVideoAgora = createServerFn({ method: "POST" })
   .validator((data: { tokenEdicao: string; cupom?: string | null }) => data)
   .handler(async ({ data }): Promise<DecisaoVideoAgora> => {
-    if (!data.tokenEdicao || ehBallad()) return FORA;
+    if (!data.tokenEdicao) return FORA;
     // Vender um vídeo que esta instalação não sabe renderizar seria cobrar por
     // algo que não vai ser produzido (a mesma trava do `videoDoEditor`).
     const habilitado = Boolean(
@@ -37,7 +37,8 @@ export const ofertaVideoAgora = createServerFn({ method: "POST" })
     if (!m?.id) return FORA;
     return decisaoVideoAgoraDaMusica(db, m.id as string, {
       agora: new Date(),
-      ballad: false,
+      // Ballad desde 15/12 (US$ 9, en e es); a decisão é a mesma do caixa.
+      ballad: ehBallad(),
       cupomDaTela: data.cupom ?? null,
     });
   });

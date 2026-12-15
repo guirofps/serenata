@@ -32,6 +32,7 @@ import {
   opcoesDaRelacao,
   quizToqueLigado,
   quizToqueVale,
+  rotuloVerMais,
 } from "@/lib/quiz-toque";
 import { dominioRecebeEmail } from "@/lib/dominio-email";
 import { AberturaPresente } from "@/components/quiz/AberturaPresente";
@@ -891,7 +892,7 @@ export function Quiz({
                 verMais={
                   listaRelacao?.escondidas.length
                     ? {
-                        rotulo: "Ver mais",
+                        rotulo: rotuloVerMais(locale),
                         aoTocar: () => {
                           setVerMaisRelacao(true);
                           void trackEventOnce("quiz_toque_ver_mais", "v1", {

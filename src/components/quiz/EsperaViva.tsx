@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Pause, Play } from "lucide-react";
 import {
-  ETAPAS,
   etapaDaEspera,
+  etapasDa,
   legendaDoVideo,
   progressoDaEspera,
+  rotulosDaEspera,
   tituloDaEspera,
 } from "@/lib/espera-viva";
 
@@ -19,7 +20,9 @@ import {
 // Desde 15/12 os refrões chegam ao vivo (`gerarRefroesStream`): assim que o
 // primeiro verso aparece, os dois refrões tomam o lugar do vídeo. O vídeo
 // era o que ocupar a espera; com a coisa de verdade na tela, ela ganha.
-export function EsperaViva({ nome, refroes }: { nome?: string; refroes?: string[] }) {
+export function EsperaViva({ nome, refroes, locale }: { nome?: string; refroes?: string[]; locale?: string }) {
+  const ETAPAS = etapasDa(locale);
+  const R = rotulosDaEspera(locale);
   const [segundos, setSegundos] = useState(0);
   const [reduzido, setReduzido] = useState(false);
   const [tocando, setTocando] = useState(false);
@@ -68,7 +71,7 @@ export function EsperaViva({ nome, refroes }: { nome?: string; refroes?: string[
   return (
     <div className="flex w-full flex-col items-center gap-5 py-6 text-center">
       <p className="font-display text-xl font-semibold tracking-tight text-foreground">
-        {tituloDaEspera(nome)}
+        {tituloDaEspera(nome, locale)}
       </p>
 
       <div className="w-full max-w-sm">
@@ -88,7 +91,7 @@ export function EsperaViva({ nome, refroes }: { nome?: string; refroes?: string[
           {refroes.map((texto, i) => (
             <div key={i} className="rounded-2xl border border-border bg-card p-4 shadow-sm">
               <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                {i === 0 ? "Primeiro caminho" : "Segundo caminho"}
+                {R.caminhos[i === 0 ? 0 : 1]}
               </p>
               <p className="whitespace-pre-wrap font-serif text-[17px] leading-relaxed text-foreground">
                 {texto}
@@ -121,13 +124,13 @@ export function EsperaViva({ nome, refroes }: { nome?: string; refroes?: string[
             <button
               type="button"
               onClick={alternar}
-              aria-label={tocando ? "Pausar o vídeo" : "Tocar o vídeo"}
+              aria-label={tocando ? R.pausar : R.tocar}
               className="absolute bottom-3 right-3 inline-flex h-9 w-9 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-sm"
             >
               {tocando ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
             </button>
           </div>
-          <figcaption className="mt-2 text-sm text-muted-foreground">{legendaDoVideo()}</figcaption>
+          <figcaption className="mt-2 text-sm text-muted-foreground">{legendaDoVideo(locale)}</figcaption>
         </figure>
       )}
     </div>

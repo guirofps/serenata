@@ -8,6 +8,7 @@ import { MARCA_ATIVA } from "@/lib/marca-identidade";
 import { stripeApi, confirmarSessaoStripe, ErroStripe } from "../../api/lib/stripe";
 import { marcarSeVeioDeEmail } from "@/lib/toque-email.server";
 import { impressaoDoCorpo } from "@/lib/impressao-corpo";
+import { ORIGEM_VIDEO_AGORA, decisaoVideoAgoraDaMusica } from "@/lib/video-agora";
 
 // O VÍDEO-PRESENTE NA BALLAD GIFT (EUA), pelo Stripe (30/09/2026).
 //
@@ -29,7 +30,7 @@ function urlDoSite(): string {
 
 export type ResultadoCheckoutVideo =
   | { ok: true; clientSecret: string; sessaoId: string }
-  | { ok: false; erro: "indisponivel" | "sem-musica" | "nao-pago" | "ja-tem" | "falhou" };
+  | { ok: false; erro: "indisponivel" | "sem-musica" | "nao-pago" | "ja-tem" | "falhou" | "oferta-expirada" };
 
 /** As ofertas que a Ballad vende pelo Stripe depois da compra. */
 export type OfertaStripe = "video" | "extra";
@@ -44,10 +45,12 @@ export type OfertaStripe = "video" | "extra";
 //     MESMA folha devolve a mesma sessão, comprar de novo depois abre outra;
 //   - o crédito vai pro razão (`creditos`) pelo e-mail da compra.
 export const criarCheckoutVideoStripe = createServerFn({ method: "POST" })
-  .validator((data: { tokenEdicao: string; oferta?: OfertaStripe; nonce?: string }) => ({
+  .validator((data: { tokenEdicao: string; oferta?: OfertaStripe; nonce?: string; origem?: string | null }) => ({
     tokenEdicao: String(data?.tokenEdicao ?? "").slice(0, 100),
     oferta: (data?.oferta === "extra" ? "extra" : "video") as OfertaStripe,
     nonce: /^[a-z0-9]{8,32}$/.test(String(data?.nonce ?? "")) ? String(data?.nonce) : "",
+    // Só DE ONDE veio (a /obrigado do teste `video_agora`), nunca quanto.
+    origem: data?.origem === ORIGEM_VIDEO_AGORA ? ORIGEM_VIDEO_AGORA : null,
   }))
   .handler(async ({ data }): Promise<ResultadoCheckoutVideo> => {
     const extra = data.oferta === "extra";
@@ -90,7 +93,16 @@ export const criarCheckoutVideoStripe = createServerFn({ method: "POST" })
     // O idioma da compra, da linha do quiz (ver `stripe-checkout.ts`): quem
     // comprou pelo `/es` vê o caixa do vídeo em espanhol também.
     const espanhol = q?.locale === "es";
-    const centavos = Math.round(oferta.precoUsd * 100);
+    let centavos = Math.round(oferta.precoUsd * 100);
+    // TESTE `video_agora` (15/12): vindo da /obrigado, o SERVIDOR confere o
+    // braço B, a janela de 2h e o resto (`video-agora.ts`) e cobra US$ 9 (a
+    // chave `900` da tabela do país). Com a origem e sem a confirmação, RECUSA
+    // em vez de cobrar outro valor que a tela não mostrou.
+    if (!extra && data.origem === ORIGEM_VIDEO_AGORA) {
+      const d = await decisaoVideoAgoraDaMusica(db, m.id as string, { agora: new Date(), ballad: true });
+      if (!d.centavos) return { ok: false, erro: "oferta-expirada" };
+      centavos = d.centavos;
+    }
     // EM PESO PRA QUEM ESTÁ NO MÉXICO (28/10), o mesmo critério e a mesma
     // tabela do caixa da música (`stripe-checkout.ts`, `preco-mxn.ts`): o
     // editor mostrava e cobrava US$ 12 de quem tinha pago a música em peso. O
@@ -148,7 +160,7 @@ export const criarCheckoutVideoStripe = createServerFn({ method: "POST" })
         customer_email: email,
         // Na extra, `musica_id` é a música de ONDE se comprou (rastro), não
         // a que vai nascer: a confirmação só usa a oferta e o e-mail.
-        metadata: { tipo: "upsell", oferta: data.oferta, musica_id: m.id },
+        metadata: { tipo: "upsell", oferta: data.oferta, musica_id: m.id, ...(data.origem ? { origem: data.origem } : {}) },
         payment_intent_data: {
           statement_descriptor_suffix: "BALLADGIFT",
           description: `${MARCA_ATIVA.nome} · ${extra ? "Extra song" : "Gift video"}`,

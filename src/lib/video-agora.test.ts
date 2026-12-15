@@ -5,6 +5,7 @@ import {
   JANELA_VIDEO_AGORA_MS,
   ORIGEM_VIDEO_AGORA,
   VIDEO_AGORA_CENTAVOS,
+  VIDEO_AGORA_USD_CENTAVOS,
   bracoVideoAgora,
   decidirVideoAgora,
   statusDoVideoNovo,
@@ -82,7 +83,7 @@ describe("decidirVideoAgora", () => {
 
   it("cada condição de fora derruba os DOIS braços", () => {
     const fora: Partial<FatosVideoAgora>[] = [
-      { ballad: true },
+      { ballad: true, locale: "pt" },
       { locale: "es" },
       { locale: "en" },
       { locale: null },
@@ -116,6 +117,16 @@ describe("decidirVideoAgora", () => {
 });
 
 describe("statusDoVideoNovo", () => {
+  it("na Ballad (en e es), o B paga US$ 9 e o A só é exposto", () => {
+    for (const locale of ["en", "es"]) {
+      const b = decidirVideoAgora({ ...BASE, ballad: true, locale, braco: "B" });
+      expect(b).toEqual({ elegivel: true, braco: "B", centavos: VIDEO_AGORA_USD_CENTAVOS });
+      const a = decidirVideoAgora({ ...BASE, ballad: true, locale, braco: "A" });
+      expect(a).toEqual({ elegivel: true, braco: "A", centavos: null });
+    }
+    expect(VIDEO_AGORA_USD_CENTAVOS).toBe(900);
+  });
+
   it("sem foto nasce esperando as fotos, sem render", () => {
     expect(statusDoVideoNovo(0)).toBe("aguardando_fotos");
   });

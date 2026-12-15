@@ -9,21 +9,24 @@ import {
   entraNaEsperaViva,
   esperaVivaLigada,
   etapaDaEspera,
+  etapasDa,
   legendaDoVideo,
   progressoDaEspera,
+  rotulosDaEspera,
   tituloDaEspera,
 } from "./espera-viva";
 
 describe("quem entra no teste espera_viva", () => {
-  it("só o funil pt da Serenata", () => {
+  it("o funil pt da Serenata e os dois funis da Ballad (en e es)", () => {
     expect(entraNaEsperaViva("pt", false)).toBe(true);
     expect(entraNaEsperaViva("es", false)).toBe(false);
     expect(entraNaEsperaViva("en", false)).toBe(false);
     expect(entraNaEsperaViva("pt", true)).toBe(false);
-    expect(entraNaEsperaViva("en", true)).toBe(false);
+    expect(entraNaEsperaViva("en", true)).toBe(true);
+    expect(entraNaEsperaViva("es", true)).toBe(true);
   });
 
-  it("só o B liga, pela inicial, e nunca fora da Serenata pt", () => {
+  it("só o B liga, pela inicial, e nunca fora de quem entra", () => {
     expect(esperaVivaLigada("B", "pt", false)).toBe(true);
     expect(esperaVivaLigada("B2", "pt", false)).toBe(true);
     expect(esperaVivaLigada(" b ", "pt", false)).toBe(true);
@@ -33,7 +36,9 @@ describe("quem entra no teste espera_viva", () => {
     expect(esperaVivaLigada(undefined, "pt", false)).toBe(false);
     expect(esperaVivaLigada("B", "es", false)).toBe(false);
     expect(esperaVivaLigada("B", "pt", true)).toBe(false);
-    expect(esperaVivaLigada("B", "en", true)).toBe(false);
+    expect(esperaVivaLigada("B", "en", true)).toBe(true);
+    expect(esperaVivaLigada("B", "es", true)).toBe(true);
+    expect(esperaVivaLigada("A", "en", true)).toBe(false);
   });
 });
 
@@ -106,6 +111,30 @@ describe("os textos do braço B", () => {
     for (const t of [tituloDaEspera("Ana"), tituloDaEspera(undefined), legendaDoVideo()]) {
       expect(t).not.toMatch(/—/);
     }
+  });
+});
+
+describe("os textos em inglês e espanhol (Ballad)", () => {
+  it("cada idioma tem as mesmas etapas, nos mesmos segundos", () => {
+    for (const loc of ["en", "es"] as const) {
+      const et = etapasDa(loc);
+      expect(et.map((e) => e.desde)).toEqual(ETAPAS.map((e) => e.desde));
+      expect(et[0].texto).toMatch(/story|historia/i);
+      expect(et[et.length - 1].texto).toMatch(/longer|más de lo normal/i);
+      for (const e of et) {
+        expect(e.texto).not.toMatch(/\d|—|second|minute|segundo|minuto|%/i);
+      }
+    }
+  });
+
+  it("título, legenda e rótulos no idioma, com o nome", () => {
+    expect(tituloDaEspera("Ana", "en")).toBe("While Ana's lyrics are being written");
+    expect(tituloDaEspera(undefined, "en")).toBe("While your lyrics are being written");
+    expect(tituloDaEspera("Ana", "es")).toBe("Mientras se escribe la letra para Ana");
+    expect(legendaDoVideo("en")).toMatch(/reactions/i);
+    expect(legendaDoVideo("es")).toMatch(/reacciones/i);
+    expect(rotulosDaEspera("es").caminhos).toEqual(["Primer camino", "Segundo camino"]);
+    expect(rotulosDaEspera("en").caminhos).toEqual(["First option", "Second option"]);
   });
 });
 
