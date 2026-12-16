@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Otimização da Serenata, 16/12</title>
+<meta name="claude:search" content="Relatório visual de otimização das campanhas de vídeo do Google Ads de uma marca de música personalizada. Mostra custo por conversão por campanha, horário, idade, sexo, estado e textos, com as ações recomendadas no topo. Lembra um painel de análise de mídia paga em formato de página de jornal.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#16110f);--ink:light-dark(#241614,#f3ebe7);--mute:light-dark(#6f5f5b,#b9a8a3);
+--line:light-dark(#eadfdb,#332825);--card:light-dark(#fbf7f5,#1f1816);
+--wine:light-dark(#9b2c35,#e0707a);--wine2:light-dark(#7a1f28,#f0a1a8);--soft:light-dark(#f6e4e5,#3a2124);
+--ok:light-dark(#2f6b4f,#7cc8a2);--oksoft:light-dark(#e3f1ea,#1c3329);--warn:light-dark(#9a6a12,#e6b75a);--warnsoft:light-dark(#fbf0d9,#3a2e14)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Fraunces,Georgia,serif;line-height:1.08;margin:0}
+h1{font-size:clamp(30px,5vw,50px)}h2{font-size:clamp(24px,3.4vw,34px);margin-bottom:8px}
+p{margin:0 0 12px;max-width:70ch}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+header{background:var(--wine);color:#fff}
+header .wrap{padding-top:40px;padding-bottom:36px;display:grid;gap:28px;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:center}
+header p{color:#f6dfe1;font-size:17px}
+.data{font-size:13px;color:#f1c9cd;margin-bottom:10px}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.kpi{background:rgba(255,255,255,.1);border-radius:16px;padding:16px}
+.kpi b{display:block;font:700 34px/1 Fraunces,serif}
+.kpi span{font-size:13px;color:#f6dfe1}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav .scroll{display:flex;gap:6px;padding:10px 20px;max-width:1240px;margin:0 auto}
+nav a{flex:none;color:var(--ink);text-decoration:none;font-size:14px;font-weight:500;padding:8px 14px;border-radius:999px;background:var(--card)}
+nav a:hover{background:var(--soft)}
+section{padding:44px 0;border-bottom:1px solid var(--line)}
+.lede{color:var(--mute);font-size:17px}
+.acoes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:20px}
+.acao{border-radius:18px;padding:20px;background:var(--soft)}
+.acao i{font-style:normal;display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--wine);color:#fff;font-weight:700;margin-bottom:10px}
+.acao h3{margin:0 0 6px;font-size:18px}
+.acao p{font-size:15px;margin:0}
+.acao .ganho{margin-top:10px;font-size:14px;font-weight:600;color:var(--wine2)}
+.dois{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}
+.bars{display:grid;gap:8px;margin-top:14px}
+.bar{display:grid;grid-template-columns:7.5em minmax(0,1fr) 4.5em;gap:10px;align-items:center;font-size:14px}
+.bar .t{height:24px;border-radius:6px;background:var(--line);position:relative;overflow:hidden}
+.bar .f{position:absolute;inset:0 auto 0 0;border-radius:6px;background:var(--mute)}
+.bar.bom .f{background:var(--ok)}.bar.ruim .f{background:var(--wine)}.bar.meio .f{background:var(--warn)}
+.bar .v{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.linha{position:relative}
+.nota{font-size:13px;color:var(--mute);margin-top:10px}
+.camps{display:grid;gap:12px;margin-top:18px}
+.camp{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1.4fr) minmax(0,1fr);gap:18px;align-items:center;padding:16px 18px;border-radius:16px;background:var(--card);border:1px solid var(--line)}
+.camp h3{margin:0 0 4px;font-size:16px}
+.camp small{color:var(--mute);font-size:13px}
+.mini{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;text-align:center}
+.mini div{border-radius:10px;padding:6px 4px;background:var(--bg);font-size:12px;color:var(--mute)}
+.mini b{display:block;font-size:17px;color:var(--ink);font-variant-numeric:tabular-nums}
+.mini .alto b{color:var(--wine)}
+.tag{display:inline-block;font-size:13px;font-weight:600;padding:6px 12px;border-radius:999px}
+.tag.pausar{background:var(--wine);color:#fff}.tag.baixar{background:var(--warnsoft);color:var(--warn)}.tag.manter{background:var(--oksoft);color:var(--ok)}
+.horas{display:flex;align-items:flex-end;gap:3px;height:200px;margin-top:22px;padding-bottom:22px;position:relative}
+.horas div{flex:1;border-radius:4px 4px 0 0;background:var(--mute);position:relative}
+.horas div.bom{background:var(--ok)}.horas div.ruim{background:var(--wine)}.horas div.meio{background:var(--warn)}
+.horas div span{position:absolute;bottom:-20px;left:50%;transform:translateX(-50%);font-size:11px;color:var(--mute)}
+.horas .ref{position:absolute;left:0;right:0;border-top:2px dashed var(--ink);opacity:.35;pointer-events:none}
+.horas .ref em{position:absolute;right:0;top:-20px;font-size:12px;font-style:normal}
+.lev{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:18px}
+.lv{border-radius:16px;padding:18px;border:1px solid var(--line);background:var(--card)}
+.lv h3{margin:0 0 6px;font-size:17px;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.lv p{font-size:14px;margin:0;color:var(--mute)}
+.lv .sim{background:var(--oksoft);color:var(--ok)}.lv .nao{background:var(--line);color:var(--mute)}.lv .pouco{background:var(--warnsoft);color:var(--warn)}
+.lv h3 span{font:600 12px Inter,sans-serif;padding:4px 10px;border-radius:999px;flex:none}
+.tx{display:grid;gap:8px;margin-top:14px}
+.txi{display:grid;grid-template-columns:minmax(0,1fr) 5em;gap:12px;padding:10px 14px;border-radius:12px;background:var(--card);font-size:15px;align-items:center}
+.txi b{text-align:right;font-variant-numeric:tabular-nums}
+.txi.ruim{background:var(--soft)}.txi.ruim b{color:var(--wine2)}.txi.bom{background:var(--oksoft)}.txi.bom b{color:var(--ok)}
+.txi small{display:block;color:var(--mute);font-size:12px}
+footer{padding:28px 0 40px;color:var(--mute);font-size:13px}
+@media(max-width:900px){header .wrap,.dois{grid-template-columns:minmax(0,1fr)}.acoes,.lev{grid-template-columns:minmax(0,1fr)}.camp{grid-template-columns:minmax(0,1fr)}}
+@media(min-width:901px){nav{position:sticky}}
+@media(prefers-reduced-motion:no-preference){.f,.horas div{transition:width .6s,height .6s}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div>
+    <div class="data">Serenata · Google Ads · 16/11 a 15/12 · só leitura, nada foi alterado</div>
+    <h1>Gastar mais na mesma campanha encarece a venda. O ganho está em cortar o que cansou e o fim da noite.</h1>
+    <p>Três ajustes pequenos pagam mais que qualquer recorte de idade, estado ou aparelho.</p>
+  </div>
+  <div class="kpis">
+    <div class="kpi"><b>R$ 30</b><span>custo por conversão em 30 dias (empate da venda ≈ R$ 33)</span></div>
+    <div class="kpi"><b>R$ 34</b><span>nos últimos 7 dias: a conta piorou</span></div>
+    <div class="kpi"><b>R$ 25 → 31</b><span>mesma campanha, dia de gasto baixo × alto</span></div>
+    <div class="kpi"><b>R$ 42</b><span>às 22h, o pior horário (9% do gasto)</span></div>
+  </div>
+</div></header>
+
+<nav><div class="scroll">
+  <a href="#acoes">O que fazer</a><a href="#escala">Por que não escalar</a><a href="#aberto">Campanhas do Aberto</a><a href="#horario">Horário</a><a href="#textos">Textos</a><a href="#fatias">Outras fatias</a><a href="#videos">Vídeos</a>
+</div></nav>
+
+<main>
+<section id="acoes"><div class="wrap">
+  <h2>Três ajustes, nesta ordem</h2>
+  <p class="lede">Aguardando aprovação. Nada foi mexido na conta.</p>
+  <div class="acoes">
+    <div class="acao"><i>1</i><h3>Pausar uma, baixar outra</h3><p>Pausar <b>4 anos casado h5+h6 · Aberto</b> (R$ 38,50 em 7 dias, piorando há 3 dias). Baixar <b>matéria tendência · Aberto</b> de R$ 220 para R$ 110.</p><div class="ganho">≈ R$ 240/dia a menos no público mais cansado</div></div>
+    <div class="acao"><i>2</i><h3>Desligar às 22h</h3><p>Todas as campanhas de vídeo terminam às 22h em vez das 23h, como foi feito com as 23h em 09/11.</p><div class="ganho">≈ R$ 170/dia que hoje convertem a R$ 42</div></div>
+    <div class="acao"><i>3</i><h3>Tirar o preço dos anúncios</h3><p>"Presente que se ouve, por R$ 38" e 4 descrições da pesquisa com R$ 38 rendem pior e vão contra a regra de não mostrar preço.</p><div class="ganho">Linhas com preço: R$ 40 a 59 por conversão</div></div>
+  </div>
+</div></section>
+
+<section id="escala"><div class="wrap dois">
+  <div>
+    <h2>Por que várias pequenas ganham de poucas grandes</h2>
+    <p>Comparando cada campanha com ela mesma: nos dias em que gastou acima do normal dela, cada conversão saiu mais cara. A conta inteira repete o padrão: quando o gasto passou de R$ 1,9 mil para R$ 2,5 mil por dia, em 07/12, o custo foi junto.</p>
+    <p>O maior culpado é o público <b>Aberto · homens 25-64</b>: chegou a estar em 21 campanhas ao mesmo tempo, que disputam o mesmo leilão.</p>
+  </div>
+  <div>
+    <div class="bars" id="escalaBars"></div>
+    <p class="nota">Custo por conversão do Google. "Dia baixo" e "dia alto" = abaixo e acima da mediana de gasto da própria campanha, nas 14 campanhas com 14+ dias de gasto.</p>
+  </div>
+</div></section>
+
+<section id="aberto"><div class="wrap">
+  <h2>As 5 campanhas do Aberto que seguem ligadas</h2>
+  <p class="lede">As outras 16 já foram pausadas entre 14 e 16/12. Custo por conversão em 7, 14 e 30 dias.</p>
+  <div class="camps" id="camps"></div>
+  <p class="nota">Fora do Aberto, a próxima candidata é <b>Video Fone · Intenção presente 25+ limpo</b> (R$ 35 em 7 dias, R$ 120/dia). Esperar mais 2 dias.</p>
+</div></section>
+
+<section id="horario"><div class="wrap">
+  <h2>O fim da noite é o horário mais caro</h2>
+  <p class="lede">Custo por conversão por hora do clique, 30 dias. A linha tracejada é o empate (R$ 33).</p>
+  <div class="horas" id="horas"></div>
+  <p class="nota">Das 19h às 22h vai 34% do gasto, a R$ 34-42. Das 8h às 11h, R$ 19-24. Em vídeo o Google só deixa ligar ou desligar horário, sem lance por hora. Cortar as 22h faz o orçamento ser gasto mais cedo: ler 3 dias depois.</p>
+</div></section>
+
+<section id="textos"><div class="wrap dois">
+  <div>
+    <h2>Textos: tirar o preço, o resto fica</h2>
+    <p>No vídeo, o texto roda sempre junto do vídeo, então não dá para separar quem vendeu. O único sinal claro: <b>toda linha com R$ 38 rende pior</b>, no vídeo e na pesquisa.</p>
+    <div class="tx" id="txRuim"></div>
+  </div>
+  <div>
+    <h2>Os que mais rendem</h2>
+    <p>Bons para usar como base em anúncios novos.</p>
+    <div class="tx" id="txBom"></div>
+  </div>
+</div></section>
+
+<section id="fatias"><div class="wrap">
+  <h2>Outras fatias: o recorte não paga o trabalho</h2>
+  <p class="lede">Diferenças pequenas ou amostras pequenas. Mexer em público de campanha que já vende zera o aprendizado dela.</p>
+  <div class="lev" id="lev"></div>
+  <div class="dois" style="margin-top:26px">
+    <div><h3>Idade (30 dias)</h3><div class="bars" id="idade"></div></div>
+    <div><h3>Sexo (30 dias)</h3><div class="bars" id="sexo"></div><h3 style="margin-top:22px">Estados que mais gastam</h3><div class="bars" id="estados"></div></div>
+  </div>
+</div></section>
+
+<section id="videos"><div class="wrap">
+  <h2>Os vídeos que estão vendendo</h2>
+  <p class="lede">Custo por conversão em 7 dias, com o de 30 dias ao lado. São estes que foram para as 5 campanhas novas de 16/12.</p>
+  <div class="bars" id="videosBars"></div>
+  <p class="nota">Vid 5 volta (s8Tqz0xVafg) faz R$ 29 em 7 dias, mas segue ligado na CAMPEÃO 1# e na CAMPEÃO ESPELHO apesar de proibido nesta conta: confirmar com o Guilherme.</p>
+</div></section>
+</main>
+<footer><div class="wrap">Fonte: API do Google Ads, conta Seren Out26, conversões do Google (não do banco). Scripts: scratch/_aberto-fatias-16dez.mjs, _publicos-escala-16dez.mjs, _criativos-publicos-16dez.mjs.</div></footer>
+
+<script>
+{
+const EMP = 33, esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const cls = (v) => (v <= 27 ? "bom" : v <= EMP ? "meio" : "ruim");
+const brl = (v) => "R$ " + v.toFixed(v < 100 ? 1 : 0).replace(".", ",");
+const bars = (id, rows, max) => {
+  const m = max ?? Math.max(...rows.map((r) => r[1]));
+  document.getElementById(id).innerHTML = rows.map(([n, v, c]) =>
+    `<div class="bar ${c ?? cls(v)}"><span>${esc(n)}</span><div class="t"><div class="f" style="width:${(v / m * 100).toFixed(1)}%"></div></div><span class="v">${brl(v)}</span></div>`).join("");
+};
+bars("escalaBars", [["Dia de gasto baixo", 24.6], ["Dia de gasto alto", 31.4], ["Aberto em 30 dias", 28.7], ["Aberto em 7 dias", 41.2]], 45);
+
+const CAMPS = [
+  ["4 anos casado h5+h6 · Aberto", "R$ 130/dia · 13-15/12: 6, 4 e 2 conversões", [38.5, 26, 23.1], "pausar", "Pausar"],
+  ["Video Fone + Adoração 1 · matéria tendência · Aberto", "R$ 220/dia, o maior do Aberto", [29.1, 30.2, 31.1], "baixar", "Baixar para R$ 110"],
+  ["Nomes 9 vídeos · Sul", "R$ 210/dia, gasta ~R$ 83", [26.3, 20.7, 23.2], "manter", "Manter"],
+  ["Video Fone · Aberto · 08 Dez", "R$ 50/dia", [30.3, 31.9, 31.9], "manter", "Manter mais 3 dias"],
+  ["Nomes 9 vídeos · Sudeste", "R$ 130/dia, gasta ~R$ 25", [25.7, 23, 24.7], "manter", "Manter"],
+];
+document.getElementById("camps").innerHTML = CAMPS.map(([n, s, w, t, a]) => `<div class="camp"><div><h3>${esc(n)}</h3><small>${esc(s)}</small></div>
+  <div class="mini">${["7 dias", "14 dias", "30 dias"].map((l, i) => `<div class="${w[i] > EMP ? "alto" : ""}"><b>${brl(w[i])}</b>${l}</div>`).join("")}</div>
+  <div><span class="tag ${t}">${esc(a)}</span></div></div>`).join("");
+
+const H = [["6", 29.1], ["7", 31.6], ["8", 20], ["9", 24.3], ["10", 19.4], ["11", 23.1], ["12", 26.7], ["13", 30.9], ["14", 25.4], ["15", 34], ["16", 31.4], ["17", 30.4], ["18", 32.1], ["19", 36.4], ["20", 36.7], ["21", 34], ["22", 41.9]];
+const maxH = 45, horas = document.getElementById("horas");
+horas.innerHTML = H.map(([h, v]) => `<div class="${cls(v)}" style="height:${(v / maxH * 100).toFixed(1)}%" title="${h}h: ${brl(v)}"><span>${h}h</span></div>`).join("") +
+  `<div class="ref" style="bottom:${(22 + EMP / maxH * 178).toFixed(0)}px"><em>empate R$ 33</em></div>`;
+
+const ruim = [["Presente que se ouve, por R$ 38", "título do vídeo · R$ 1,9 mil em 30 dias", 41.2], ["Presente comum: R$ 200 e some em 3 meses. Uma música só dela: R$ 38…", "pesquisa", 59.3], ["Música original… pronta em minutos. R$ 38 com tudo.", "pesquisa", 41.6], ["Conte a história, leia a letra na hora e ouça um trecho… Por R$ 38.", "pesquisa", 40.6], ["Música completa, página pra enviar, MP3 e QR Code por R$ 38.", "descrição do vídeo", 39.9]];
+const bom = [["Perfume acaba. Uma música com o nome dela fica pra sempre.", "descrição do vídeo · R$ 3,9 mil", 24.7], ["Não é música de catálogo. É composta do zero com o que só vocês dois sabem", "título longo do vídeo · R$ 4,8 mil", 26], ["Com o nome de quem você ama", "título da pesquisa", 24.5], ["Música pronta pra enviar", "título da pesquisa", 24.2], ["Ouça a prévia grátis", "título do vídeo · R$ 4 mil", 28.3]];
+const tx = (id, rows, c) => document.getElementById(id).innerHTML = rows.map(([t, s, v]) => `<div class="txi ${c}"><span>${esc(t)}<small>${esc(s)}</small></span><b>${brl(v)}</b></div>`).join("");
+tx("txRuim", ruim, "ruim"); tx("txBom", bom, "bom");
+
+const LEV = [
+  ["Horário", "sim", "Vale", "22h a R$ 42, manhã a R$ 19-24. Cortar as 22h."],
+  ["Textos com preço", "sim", "Vale", "Rendem pior e vão contra a regra. Tirar."],
+  ["Sexo", "pouco", "Pouco", "Mulher R$ 35,50 × homem R$ 28,80. As campanhas novas já são só homens."],
+  ["Idade", "nao", "Não vale", "25 a 64 anos entre R$ 28 e 31. 65+ e desconhecida a R$ 35, só 14% do gasto."],
+  ["Estado e cidade", "nao", "Não vale", "Estados entre R$ 24 e 39. Os caros são pequenos: ~R$ 50/dia, amostra fraca."],
+  ["Dia da semana e aparelho", "nao", "Não vale", "Vídeo não aceita lance por dia. Aparelho já é 100% celular."],
+];
+document.getElementById("lev").innerHTML = LEV.map(([n, c, r, p]) => `<div class="lv"><h3>${esc(n)}<span class="${c}">${esc(r)}</span></h3><p>${esc(p)}</p></div>`).join("");
+bars("idade", [["25-34", 29], ["35-44", 28.4], ["45-54", 30.7], ["55-64", 29], ["65+", 34.7], ["Não sabe", 35]], 45);
+bars("sexo", [["Homem", 28.8], ["Mulher", 35.5], ["Não sabe", 34.4]], 45);
+bars("estados", [["São Paulo", 30.3], ["Minas", 30.4], ["Rio", 30.7], ["Paraná", 28.4], ["Bahia", 27.6], ["Santa Catarina", 28.4], ["Rio G. do Sul", 24.5]], 45);
+bars("videosBars", [["Adoração 1", 30, "bom"], ["Ninguém me contou", 29.6, "bom"], ["Nunca tinha feito", 33.3, "meio"], ["Nome Andréia", 19.2], ["Nome Eliane", 26.9], ["Video Fone", 37.6], ["Sua mulher se chama (UGC)", 97.3]], 100);
+}
+</script>
+</body>
+</html>
