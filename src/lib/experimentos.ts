@@ -488,6 +488,15 @@ export const EXPERIMENTOS: Experimento[] = [
     nota: "SERENATA, 11/12. Roleta ao abrir a folha do pagamento. A = a folha de sempre. B = roleta de 4 giros por cima da folha (3%, 5%, 7%, 10%, iguais pra todo mundo); no 4º a pessoa aplica o cupom ROLETA10, 10% a menos só na música (R$ 38 -> R$ 34,20), cobrado pelo servidor. Fora do teste: quem já tem cupom, convite ou crédito. Ler por RECEITA POR SESSÃO EXPOSTA (roleta_exposto, nos dois braços -> pedido pago do quiz), não por conversão: o B precisa converter 11% a mais só pra empatar. Diagnóstico: roleta_girou (giro), roleta_aplicou, roleta_fechou (giros). Pós-clique: no POS_COMPRA do vigiaExperimento.",
   },
   {
+    // SÓ SERENATA, cartão de raspar antes da oferta. Ver `raspadinha.ts`.
+    id: "raspadinha_oferta",
+    variantes: ["A", "B"],
+    peso: [1, 1],
+    // NUNCA `true` aqui: quem liga é a linha da tabela `experimentos`.
+    ativo: false,
+    nota: "SERENATA, 19/12. Raspadinha antes da oferta. A = a oferta de sempre. B = ao abrir a oferta, um cartão de raspar por cima; raspou (ou 'não consigo raspar'), aparece o riscado da oferta (R$ 97) e o preço cobrável (R$ 38), e 'Continuar' mostra a oferta de sempre. SEM desconto e sem copy de prêmio (o número é o mesmo pra todos). Fora: cupom, convite, crédito no navegador, braço B da escada. Ler por RECEITA POR SESSÃO EXPOSTA (raspadinha_exposto, nos dois braços -> pedido pago da música do quiz); clique em comprar é sinal. Diagnóstico: raspadinha_revelou (como), raspadinha_continuou. Age antes do clique: o vigiaExperimento mede.",
+  },
+  {
     // SÓ SERENATA, funil pt sem tema. Ver `quiz-toque.ts`.
     id: "quiz_toque",
     variantes: ["A", "B"],

@@ -25,6 +25,14 @@ import { NaMoeda, PrecoCurto, PrecoDaOferta } from "@/components/quiz/PrecoDaOfe
 import { ROLETA10, descontoNaTela, porcentoDaRoleta } from "@/lib/cupom";
 import { EXP_ROLETA, guardarRoleta, podeVerRoleta, roletaGuardada, roletaLigada, textosDaRoleta } from "@/lib/roleta";
 import { RoletaDesconto } from "@/components/quiz/RoletaDesconto";
+import { RaspadinhaPreco } from "@/components/quiz/RaspadinhaPreco";
+import {
+  EXP_RASPADINHA,
+  guardarRaspadinhaVista,
+  podeVerRaspadinha,
+  raspadinhaLigada,
+  raspadinhaVista,
+} from "@/lib/raspadinha";
 import { EscadaDePlanos } from "@/components/quiz/EscadaDePlanos";
 import {
   EXP_ESCADA,
@@ -813,6 +821,32 @@ export function TelaOferta({ aoVoltar, locale = "pt" }: { aoVoltar: () => void; 
     void trackEventOnce("oferta_escada_exposto", "v1", { braco: bracoEscada });
   }, [podeEscada, bracoEscada]);
 
+  // ── TESTE `raspadinha_oferta` (`raspadinha.ts`) ──────────────────
+  //
+  // Decidido UMA vez, na abertura, com o que já se sabe sem rede: cupom na
+  // store, `ref` de convite guardado, crachá de crédito no navegador e o braço
+  // da escada. O exposto sai nos dois braços; o cartão abre só no B, por cima
+  // da oferta, com o preço cobrável e a âncora da própria oferta.
+  const [raspadinha, setRaspadinha] = useState<{ riscado: string; preco: string } | null>(null);
+  useEffect(() => {
+    const pode = podeVerRaspadinha({
+      locale,
+      ballad: ehBallad(),
+      temCupom: Boolean(cupom),
+      temConvite: Boolean(getStoredAttribution()?.ref),
+      temCredito: Boolean(creditoNoNavegador()),
+      naEscada: escadaLigada(bracoEscada, locale, ehBallad()),
+    });
+    if (!pode) return;
+    const braco = varianteDe(EXP_RASPADINHA);
+    void trackEventOnce("raspadinha_exposto", "v1", { braco });
+    if (!raspadinhaLigada(braco, locale, ehBallad()) || raspadinhaVista(getOrCreateSessionId())) return;
+    const plano = meuPlanoCobravel(locale);
+    if (!plano.texto || !plano.ancora) return;
+    setRaspadinha({ riscado: plano.ancora, preco: plano.texto });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // SELO DE BLACK FRIDAY: o número do selo, ou `null` (sem selo). Só existe
   // pra quem paga o preço cheio da tela; ver `black-friday.ts`.
   const pctBlackFriday = seloBlackFriday({
@@ -1361,6 +1395,17 @@ export function TelaOferta({ aoVoltar, locale = "pt" }: { aoVoltar: () => void; 
         </div>
       )}
 
+      {raspadinha && !pagandoComPix && (
+        <RaspadinhaPreco
+          nome={nome}
+          riscado={raspadinha.riscado}
+          preco={raspadinha.preco}
+          aoFechar={() => {
+            guardarRaspadinhaVista(getOrCreateSessionId());
+            setRaspadinha(null);
+          }}
+        />
+      )}
       {pagandoComPix && roletaAberta && ganhoDaRoleta && (
         <RoletaDesconto
           textos={textosDaRoleta("pt")}
@@ -1783,7 +1828,11 @@ export function TelaOferta({ aoVoltar, locale = "pt" }: { aoVoltar: () => void; 
           A página ficou longa de propósito (lista, prova, objeções). Sem a
           barra, quem rola até o fim das dúvidas fica sem botão à mão — que é
           exatamente o erro que a gente acabou de consertar na home. */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 backdrop-blur-md">
+      {/* `invisible` com a raspadinha aberta: o preço daqui vazava por trás do
+          fundo escuro e contava o número antes de raspar. */}
+      <div
+        className={`fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 backdrop-blur-md${raspadinha ? " invisible" : ""}`}
+      >
         <div className="mx-auto flex max-w-xl items-center gap-3 px-4 py-3">
           <div className="min-w-0 shrink-0">
             <p className="text-[10px] leading-none text-muted-foreground">
