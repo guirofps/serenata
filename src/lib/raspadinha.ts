@@ -56,7 +56,10 @@ export const LIMIAR_RASPADO = 0.45;
 
 export const TEXTOS_RASPADINHA = {
   selo: "Antes de continuar 🎁",
-  titulo: (nome: string) => `Raspe e veja o valor da música de ${nome}`,
+  // O título em três partes: a do meio leva o marca-texto, como no bilhete.
+  tituloAntes: "Raspe e veja o ",
+  tituloDestaque: "valor",
+  tituloDepois: (nome: string) => ` da música de ${nome}`,
   sub: "Passe o dedo sobre o cartão até aparecer o valor.",
   raspeAqui: "RASPE AQUI",
   raspeComDedo: "raspe com o dedo",

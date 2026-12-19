@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { trackEvent } from "@/lib/track";
 import { usePausarVideosAtras, useVoltarFechaAFolha } from "@/lib/folha-pagamento";
@@ -64,10 +65,18 @@ export function RaspadinhaPreco({
       ctx.fillStyle = "#5e1a2c";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.font = `800 ${Math.min(34, width / 8)}px system-ui, sans-serif`;
-      ctx.fillText(T.raspeAqui, width / 2, height / 2 - 12);
-      ctx.font = "600 14px system-ui, sans-serif";
-      ctx.fillText(`${T.raspeComDedo} 👆`, width / 2, height / 2 + 20);
+      ctx.font = `800 ${Math.min(40, width / 7)}px system-ui, sans-serif`;
+      ctx.fillText(T.raspeAqui, width / 2, height / 2 - 28);
+      ctx.font = "600 15px system-ui, sans-serif";
+      ctx.fillText(`👆 ${T.raspeComDedo}`, width / 2, height / 2 + 8);
+      // A bolinha "?" embaixo, como no bilhete de raspar.
+      ctx.fillStyle = "#c2416b";
+      ctx.beginPath();
+      ctx.arc(width / 2, height / 2 + 48, 17, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "800 17px system-ui, sans-serif";
+      ctx.fillText("?", width / 2, height / 2 + 49);
     };
     pintar();
     const ro = new ResizeObserver(() => {
@@ -124,25 +133,30 @@ export function RaspadinhaPreco({
     if (++movimentos.current % 6 === 0) medir();
   }
 
-  return (
+  // No `body`, por portal: dentro da oferta um ancestral prende o `fixed` e a
+  // faixa de baixo da tela ficava descoberta, com a oferta aparecendo.
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="raspadinha-titulo"
-      className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-foreground/90 px-5 py-6 backdrop-blur-md"
+      className="fixed inset-0 z-[60] overflow-y-auto bg-[#fdf1f3] px-5 pb-8 pt-10"
     >
-      <div className="w-full max-w-sm rounded-3xl border border-primary/10 bg-background px-5 pb-5 pt-6 text-center shadow-2xl">
-        <span className="inline-block rounded-full bg-primary px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-primary-foreground">
+      {/* Tela inteira e clara, como um passo do funil (e não janela sobre a oferta). */}
+      <div className="mx-auto w-full max-w-sm text-center">
+        <span className="inline-block rounded-full bg-[#5e1a2c] px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-wider text-[#fdf1f3]">
           {T.selo}
         </span>
-        <h2 id="raspadinha-titulo" className="mt-3 text-xl font-bold leading-tight">
-          {T.titulo(nome)}
+        <h2 id="raspadinha-titulo" className="mt-4 text-2xl font-bold leading-tight text-[#5e1a2c]">
+          {T.tituloAntes}
+          <span className="bg-[linear-gradient(transparent_55%,#f8c4d0_55%)] px-0.5">{T.tituloDestaque}</span>
+          {T.tituloDepois(nome)}
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">{T.sub}</p>
 
         <div
           ref={caixa}
-          className="relative mx-auto mt-5 h-44 w-full select-none overflow-hidden rounded-2xl border-2 border-foreground/70 bg-secondary/40"
+          className="relative mx-auto mt-6 h-56 w-full select-none overflow-hidden rounded-2xl border-2 border-[#5e1a2c] bg-white shadow-[6px_6px_0_#f4a6b8]"
         >
           <div className="flex h-full flex-col items-center justify-center px-4" aria-live="polite">
             <p className="text-xs text-muted-foreground">{T.revelado}</p>
@@ -176,19 +190,19 @@ export function RaspadinhaPreco({
 
         {!revelado && (
           <>
-            <div className="mt-4 h-2.5 w-full overflow-hidden rounded-full border border-foreground/60">
+            <div className="mt-6 h-3 w-full overflow-hidden rounded-full border-2 border-[#5e1a2c] bg-white">
               <div
                 className="h-full bg-primary transition-[width] duration-200"
                 style={{ width: `${Math.min(100, Math.round((raspado / LIMIAR_RASPADO) * 100))}%` }}
               />
             </div>
-            <p className="mt-1.5 text-xs font-medium text-muted-foreground">{T.barra}</p>
+            <p className="mt-2 text-xs font-semibold text-[#5e1a2c]">{T.barra}</p>
           </>
         )}
 
         <Button
           size="lg"
-          className="mt-4 w-full text-base font-bold"
+          className="mt-5 h-14 w-full rounded-2xl text-base font-bold"
           disabled={!revelado}
           onClick={() => {
             trackEvent("raspadinha_continuou");
@@ -207,6 +221,7 @@ export function RaspadinhaPreco({
           </button>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
