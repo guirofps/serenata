@@ -18,13 +18,17 @@ export function RaspadinhaPreco({
   riscado,
   preco,
   aoFechar,
+  aoContinuar,
 }: {
   nome: string;
   /** A âncora da oferta (`plano.ancora`), nunca um número escrito aqui. */
   riscado: string;
   /** O preço cobrável desta pessoa, o mesmo da oferta e do QR. */
   preco: string;
+  /** Voltar do celular: fecha e a pessoa fica na oferta, sem pagar. */
   aoFechar: () => void;
+  /** "Continuar": segue pro pagamento (a folha do PIX). */
+  aoContinuar: () => void;
 }) {
   usePausarVideosAtras();
   useVoltarFechaAFolha(aoFechar);
@@ -206,7 +210,7 @@ export function RaspadinhaPreco({
           disabled={!revelado}
           onClick={() => {
             trackEvent("raspadinha_continuou");
-            aoFechar();
+            aoContinuar();
           }}
         >
           {revelado ? T.continuar : T.bloqueado}

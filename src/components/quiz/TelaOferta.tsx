@@ -823,29 +823,35 @@ export function TelaOferta({ aoVoltar, locale = "pt" }: { aoVoltar: () => void; 
 
   // ── TESTE `raspadinha_oferta` (`raspadinha.ts`) ──────────────────
   //
-  // Decidido UMA vez, na abertura, com o que já se sabe sem rede: cupom na
-  // store, `ref` de convite guardado, crachá de crédito no navegador e o braço
-  // da escada. O exposto sai nos dois braços; o cartão abre só no B, por cima
-  // da oferta, com o preço cobrável e a âncora da própria oferta.
+  // NO TOQUE EM COMPRAR, não na abertura (19/12). A 1ª versão abria quando a
+  // tela da prévia montava, quase sempre ANTES de a música ficar pronta: a
+  // pessoa via o preço antes de ouvir o presente, e em 10h o B pagou 9,8%
+  // contra 16% do A. Agora o cartão abre entre o "comprar" e a folha do PIX,
+  // com a música já pronta (o `pagar` confere antes), no mesmo lugar da roleta.
+  // O exposto (`v2`) sai nos dois braços no 1º toque em comprar de quem poderia
+  // ver; "Continuar" segue pra folha pelo mesmo `pagar`, sem contar outro
+  // `botao_comprar`. Voltar do celular fecha e deixa a pessoa na oferta.
   const [raspadinha, setRaspadinha] = useState<{ riscado: string; preco: string } | null>(null);
-  useEffect(() => {
+  const voltaDaRaspadinha = useRef(false);
+  /** `true` = abriu o cartão e o `pagar` para aqui; segue no "Continuar". */
+  function abrirRaspadinhaAntesDaFolha(temCredito: boolean): boolean {
     const pode = podeVerRaspadinha({
       locale,
       ballad: ehBallad(),
       temCupom: Boolean(cupom),
       temConvite: Boolean(getStoredAttribution()?.ref),
-      temCredito: Boolean(creditoNoNavegador()),
+      temCredito: temCredito || Boolean(creditoNoNavegador()),
       naEscada: escadaLigada(bracoEscada, locale, ehBallad()),
     });
-    if (!pode) return;
+    if (!pode) return false;
     const braco = varianteDe(EXP_RASPADINHA);
-    void trackEventOnce("raspadinha_exposto", "v1", { braco });
-    if (!raspadinhaLigada(braco, locale, ehBallad()) || raspadinhaVista(getOrCreateSessionId())) return;
+    void trackEventOnce("raspadinha_exposto", "v2", { braco, momento: "comprar" });
+    if (!raspadinhaLigada(braco, locale, ehBallad()) || raspadinhaVista(getOrCreateSessionId())) return false;
     const plano = meuPlanoCobravel(locale);
-    if (!plano.texto || !plano.ancora) return;
+    if (!plano.texto || !plano.ancora) return false;
     setRaspadinha({ riscado: plano.ancora, preco: plano.texto });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    return true;
+  }
 
   // SELO DE BLACK FRIDAY: o número do selo, ou `null` (sem selo). Só existe
   // pra quem paga o preço cheio da tela; ver `black-friday.ts`.
@@ -1124,7 +1130,10 @@ export function TelaOferta({ aoVoltar, locale = "pt" }: { aoVoltar: () => void; 
     // logo em seguida significa que a pessoa TOCOU e a tela engasgou; sem os
     // dois, ela nao tocou. Custa um evento e transforma o proximo incidente
     // de mistério em leitura.
-    trackEvent("botao_comprar", { locale, braco_bump: varianteDe("bump_quadro") });
+    // Volta do "Continuar" da raspadinha: o toque já foi contado lá atrás.
+    const daRaspadinha = voltaDaRaspadinha.current;
+    voltaDaRaspadinha.current = false;
+    if (!daRaspadinha) trackEvent("botao_comprar", { locale, braco_bump: varianteDe("bump_quadro") });
     if (!credito && consultaCredito.current) {
       setIndo(true);
       await Promise.race([consultaCredito.current.catch(() => {}), new Promise((r) => setTimeout(r, 3000))]);
@@ -1146,6 +1155,11 @@ export function TelaOferta({ aoVoltar, locale = "pt" }: { aoVoltar: () => void; 
       }
     } catch {
       // Consulta indisponível: segue. Ver comentário acima.
+    }
+    // TESTE `raspadinha_oferta`: com a música pronta, antes da folha do PIX.
+    if (!daRaspadinha && abrirRaspadinhaAntesDaFolha(false)) {
+      setIndo(false);
+      return;
     }
     // O VALOR DO EVENTO É O DAQUELA PESSOA, não o do catálogo.
     //
@@ -1403,6 +1417,12 @@ export function TelaOferta({ aoVoltar, locale = "pt" }: { aoVoltar: () => void; 
           aoFechar={() => {
             guardarRaspadinhaVista(getOrCreateSessionId());
             setRaspadinha(null);
+          }}
+          aoContinuar={() => {
+            guardarRaspadinhaVista(getOrCreateSessionId());
+            setRaspadinha(null);
+            voltaDaRaspadinha.current = true;
+            void pagar();
           }}
         />
       )}

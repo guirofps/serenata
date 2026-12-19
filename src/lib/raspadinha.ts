@@ -2,18 +2,20 @@
 // "+16% de conversão com uma raspadinha antes da oferta").
 //
 //   A = a oferta de sempre.
-//   B = antes da oferta, um cartão de raspar por cima da tela. Raspou (ou tocou
-//       em "não consigo raspar"), aparece o preço da página: o riscado (R$ 97)
-//       e o preço do braço cobrável (R$ 38). "Continuar" fecha e mostra a oferta
-//       de sempre, com o MESMO número.
+//   B = no toque em "comprar", com a música já pronta e ouvida, um cartão de
+//       raspar em tela inteira ANTES da folha do PIX. Raspou (ou tocou em "não
+//       consigo raspar"), aparece o preço da página: o riscado (R$ 97) e o
+//       preço do braço cobrável (R$ 38). "Continuar" abre a folha, com o MESMO
+//       número. (A 1ª versão, de 19/12 3h às 13h40, abria na abertura da
+//       prévia, antes de a pessoa ouvir: B 9,8% × A 16% pagos. Desligada.)
 //
 // ── NÃO DÁ DESCONTO, E A TELA NÃO FALA DE PRÊMIO ─────────────────
 //
-// A diferença pra `roleta_checkout` (Ralph) é o lugar e o dinheiro. A roleta vem
-// DEPOIS do clique em comprar e dá 10% a quem já tinha decidido: em 11-18/12 ela
-// subiu a conversão ~5% e perdeu receita por exposto, porque precisava de 11%
-// pra pagar o desconto. A raspadinha mexe ANTES da decisão e não tira nada do
-// preço: mede só o efeito de descobrir o preço raspando.
+// A diferença pra `roleta_checkout` (Ralph) é o dinheiro. As duas vêm DEPOIS do
+// clique em comprar, mas a roleta dá 10%: em 11-18/12 ela subiu a conversão ~5%
+// e perdeu receita por exposto, porque precisava de 11% pra pagar o desconto. A
+// raspadinha não tira nada do preço: mede só o efeito de descobrir o preço
+// raspando, no momento em que a pessoa já decidiu olhar o preço.
 //
 // Por isso a copy NÃO pode dizer "você ganhou", "prêmio", "desconto", "sorte"
 // ou "sorteio": o número revelado é o mesmo pra todo mundo e é o que a página
@@ -24,13 +26,13 @@
 //
 // ── QUEM ENTRA NA CONTA ──────────────────────────────────────────
 //
-// `raspadinha_exposto` (braco) sai nos DOIS braços, uma vez por sessão, na
-// abertura da oferta de quem poderia ver a raspadinha: funil pt da Serenata,
+// `raspadinha_exposto` (braco, chave `v2`) sai nos DOIS braços, uma vez por
+// sessão, no 1º toque em comprar (música pronta) de quem poderia ver: funil pt da Serenata,
 // sem cupom, sem convite, sem crédito guardado e fora do braço B da escada.
 // Ler por RECEITA POR EXPOSTO (pedido pago da música do quiz), conversão é
 // sinal. Diagnóstico: `raspadinha_revelou` (como: raspou | botao),
-// `raspadinha_continuou`. Age ANTES do clique em comprar, então o
-// `vigiaExperimento` mede o clique normalmente (fora do `POS_COMPRA`).
+// `raspadinha_continuou`. Age DEPOIS do clique em comprar: está no
+// `POS_COMPRA` do `vigiaExperimento`. Ler a partir da religada (19/12 tarde).
 
 export const EXP_RASPADINHA = "raspadinha_oferta";
 
