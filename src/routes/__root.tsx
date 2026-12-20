@@ -11,6 +11,7 @@ import {
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
+import { Analytics } from "@vercel/analytics/react";
 import {
   scriptExperimentos,
   cssExperimentos,
@@ -350,7 +351,9 @@ function RootShell({ children }: { children: React.ReactNode }) {
             {/* O arquivo de googletagmanager.com/gtag/js espera a página
                 (exceto na /obrigado); a fila `gtag()` logo abaixo nasce na hora. */}
             <script
-              dangerouslySetInnerHTML={{ __html: scriptCarregaGtag(GOOGLE_ADS_ID, imediato, GOOGLE_ADS_ID_BR) }}
+              dangerouslySetInnerHTML={{
+                __html: scriptCarregaGtag(GOOGLE_ADS_ID, imediato, GOOGLE_ADS_ID_BR),
+              }}
             />
             <script
               dangerouslySetInnerHTML={{
@@ -457,6 +460,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <Outlet />
       {ehBallad() && <AvisoCookies />}
+      <Analytics />
     </QueryClientProvider>
   );
 }
