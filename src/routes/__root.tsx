@@ -17,6 +17,7 @@ import {
   scriptConfigGlobal,
   configAtual,
 } from "@/lib/experimentos";
+import { Analytics } from "@vercel/analytics/react";
 
 import appCss from "../styles.css?url";
 import {
@@ -457,6 +458,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <Outlet />
       {ehBallad() && <AvisoCookies />}
+      <Analytics />
     </QueryClientProvider>
   );
 }
